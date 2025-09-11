@@ -82,14 +82,22 @@ void iniciar_conexiones() {
 
 void* escuchar_query() {
     log_info(LOGGER_MASTER, "El hilo de escuchar_query ha iniciado");
-    server_escuchar("MASTER-QUERY", socket_server_query);
+
+    while(server_escuchar("MASTER-QUERY", socket_server_query)){
+        log_info(LOGGER_MASTER, "Conexion procesada");
+    }
+
     if(!master_terminado) log_warning(LOGGER_MASTER, "El servidor de master_query termino inesperadamente.");
     return NULL;
 }
 
 void* escuchar_worker() {
     log_info(LOGGER_MASTER, "El hilo de escuchar_worker ha iniciado");
-    server_escuchar("MASTER-WORKER", socket_server_worker);
+
+    while(server_escuchar("MASTER-WORKER", socket_server_worker)){
+        log_info(LOGGER_MASTER, "Conexion procesada");
+    }    
+
     if(!master_terminado) log_warning(LOGGER_MASTER, "El servidor de master_worker termino inesperadamente.");
     return NULL;
 }
@@ -167,6 +175,7 @@ void* procesar_conexion_query(void* void_args) {
         }
 
     }
+    return NULL;
 }
 
 void* procesar_conexion_worker(void* void_args) {
@@ -194,4 +203,5 @@ void* procesar_conexion_worker(void* void_args) {
         }
 
     }
+    return NULL;
 }

@@ -72,7 +72,11 @@ void iniciar_conexiones() {
 
 void* escuchar_worker() {
     log_info(LOGGER_STORAGE, "El hilo de escuchar_worker ha iniciado");
-    server_escuchar("STORAGE-WORKER", socket_server_worker);
+
+    while(server_escuchar("STORAGE-WORKER", socket_server_worker)){
+        log_info(LOGGER_STORAGE, "Conexion procesada");
+    }
+    
     if(!storage_terminado) log_warning(LOGGER_STORAGE, "El servidor de storage_worker termino inesperadamente.");
     return NULL;
 }
@@ -147,4 +151,5 @@ void* procesar_conexion_worker(void* void_args) {
         }
 
     }
+    return NULL;
 }

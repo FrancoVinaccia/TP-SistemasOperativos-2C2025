@@ -17,7 +17,7 @@ extern int socket_worker;
 
 extern pthread_t hilo_server_worker;
 
-extern bool storage_terminado = false;
+extern bool storage_terminado;
 
 void inicializar_config(char* arg);
 void iniciar_storage();
