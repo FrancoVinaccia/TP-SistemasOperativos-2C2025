@@ -1,4 +1,4 @@
-#include <utils/hello.h>
+#include "../utils/hello.h"
 
 void saludar(char* quien) {
     printf("Hola desde %s!!\n", quien);
@@ -6,12 +6,8 @@ void saludar(char* quien) {
 
 char* estado_a_string(t_estado estado) {
 	switch (estado) {
-		case NEW: return "NEW";
 		case READY: return "READY";
 		case EXEC: return "EXEC";
-		case BLOCKED: return "BLOCKED";
-		case SUSP_READY: return "SUSP_READY";
-		case SUSP_BLOCKED: return "SUSP_BLOCKED";
 		case EXIT: return "EXIT";
 		default: return "UNKNOWN";
 	}
@@ -250,19 +246,6 @@ int recibir_entero(int socket) {
 	void* stream = paquete->buffer->stream;
 
 	memcpy(&entero, stream, sizeof(int));
-	eliminar_paquete(paquete);
-
-	return entero;
-}
-
-
-
-uint32_t recibir_pid(int socket) {
-	t_paquete* paquete = recibir_paquete(socket);
-	uint32_t entero;
-	void* stream = paquete->buffer->stream;
-
-	memcpy(&entero, stream, sizeof(uint32_t));
 	eliminar_paquete(paquete);
 
 	return entero;

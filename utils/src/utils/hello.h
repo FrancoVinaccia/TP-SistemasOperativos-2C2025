@@ -38,52 +38,15 @@ typedef struct {
 } t_procesar_conexion_args;
 
 typedef enum {
-    HANDSHAKE_KERNEL,
-    HANDSHAKE_DISPATCH,
-    HANDSHAKE_INTERRUPT,
-    HANDSHAKE_MEMORIA,
-    HANDSHAKE_CPU,
-    HANDSHAKE_IO,
-    KERNEL_TERMINADO,
-    PETICION_IO,
-    RESPUESTA_IO,
-    FIN_IO,
-    SOLICITUD_PROCESO,
-    RESPUESTA_PROCESO,
-    FIN_PROCESO,
-    SOLICITUD_INSTRUCCION,
-    INSTRUCCION,
-    PROCESO,
-    MEMORY_DUMP,
-    SYSCALL_INIT_PROC,
-    SYSCALL_IO,
-    SYSCALL_MEMORY_DUMP,
-    SYSCALL_EXIT_PROC,
-    RESPUESTA_LIBERAR_ESPACIO,
-    RESPUESTA_DUMP_MEMORY,
-    DEVOLVER_CONTROL_KERNEL,
-    PROCESO_SUS_BLOCKED,
-    INT_DESALOJO,
-    RTA_DESALOJO,
-    SOLICITUD_MARCO,
-    SOLICITUD_CONTENIDO,
-    TLB_A_ACTUALIZAR,
-    WRITE_MEM,
-    RTA_MARCO,
-    RTA_CONTENIDO,
-    LIMPIAR_PROCESO
+    HANDSHAKE_MASTER,
+    HANDSHAKE_QUERY,
+    HANDSHAKE_STORAGE,
+    HANDSHAKE_WORKER
 } op_code;
 
 typedef enum {
-    NOOP,
     WRITE,
-    READ,
-    GOTO,
-    IO,
-    INIT_PROC,
-    DUMP_MEMORY,
-    INST_EXIT,
-    ERROR_INSTRUCCION
+    READ
 } instrucciones;
 
 typedef struct {
@@ -97,13 +60,8 @@ typedef struct {
 } t_paquete;
 
 typedef enum {
-    SC,
-    NEW,
     READY,
     EXEC,
-    BLOCKED,
-    SUSP_READY,
-    SUSP_BLOCKED,
     EXIT
 } t_estado;
 
@@ -125,7 +83,6 @@ void eliminar_paquete(t_paquete*);
 t_paquete* recibir_paquete(int);
 int enviar_paquete(t_paquete *, int);
 int recibir_entero(int);
-uint32_t recibir_pid(int);
 void enviar_respuesta(int, t_log*, op_code, int);
 void enviar_limpieza_proceso(int, uint32_t);
 

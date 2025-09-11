@@ -1,0 +1,29 @@
+#ifndef STORAGE_H_
+#define STORAGE_H_
+
+extern t_log* LOGGER_STORAGE;
+extern t_config* CONFIG_STORAGE;
+
+extern char* PUERTO_ESCUCHA;
+extern bool FRESH_START;
+extern char* PUNTO_MONTAJE;
+extern int RETARDO_OPERACION;
+extern int RETARDO_ACCESO_BLOQUE;
+extern char* LOG_LEVEL;
+extern char* IP_STORAGE;
+
+extern int socket_server_worker;
+extern int socket_worker;
+
+extern pthread_t hilo_server_worker;
+
+extern bool storage_terminado = false;
+
+void inicializar_config(char* arg);
+void iniciar_storage();
+void iniciar_conexiones();
+void* escuchar_worker();
+int server_escuchar(char *server_name, int server_socket);
+void* procesar_conexion_worker(void* void_args);
+
+#endif //STORAGE_H_

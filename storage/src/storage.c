@@ -1,0 +1,150 @@
+#include "include/gestor.h"
+
+t_log* LOGGER_STORAGE;
+t_config* CONFIG_STORAGE;
+
+char* PUERTO_ESCUCHA;
+bool FRESH_START;
+char* PUNTO_MONTAJE;
+int RETARDO_OPERACION;
+int RETARDO_ACCESO_BLOQUE;
+char* LOG_LEVEL;
+char* IP_STORAGE;
+
+int socket_server_worker;
+int socket_worker;
+
+pthread_t hilo_server_worker;
+
+bool storage_terminado = false;
+
+int main(int argc, char* argv[]) {
+
+    if(argc != 2) {
+        printf("Uso: %s [config]", argv[0]);
+        return -1;
+    }
+
+    char* config = argv[1];
+
+    inicializar_config(config);
+    iniciar_conexiones();
+    iniciar_storage();
+
+    return 0;
+}
+
+void inicializar_config(char* arg) {
+    char config_path[256];
+    strcpy(config_path, "../configs/");
+    strcat(config_path, arg);
+    strcat(config_path, ".config");
+
+    LOGGER_STORAGE = iniciar_logger("storage.log", "STORAGE");
+    CONFIG_STORAGE = iniciar_config(config_path, "STORAGE");
+
+    PUERTO_ESCUCHA = config_get_string_value(CONFIG_STORAGE, "PUERTO_ESCUCHA");
+    FRESH_START = strcmp(config_get_string_value(CONFIG_STORAGE, "FRESH_START"), "TRUE") == 0;
+    PUNTO_MONTAJE = config_get_string_value(CONFIG_STORAGE, "PUNTO_MONTAJE");
+    RETARDO_OPERACION = config_get_int_value(CONFIG_STORAGE, "RETARDO_OPERACION");
+    RETARDO_ACCESO_BLOQUE = config_get_int_value(CONFIG_STORAGE, "RETARDO_ACCESO_BLOQUE");
+    LOG_LEVEL = config_get_string_value(CONFIG_STORAGE, "LOG_LEVEL");
+    IP_STORAGE = config_get_string_value(CONFIG_STORAGE, "IP_MASTER");
+}
+
+void iniciar_storage() {
+    
+}
+
+void iniciar_conexiones() {
+    // Servidor Query
+    socket_server_worker = iniciar_servidor(PUERTO_ESCUCHA, LOGGER_STORAGE, IP_STORAGE, "STORAGE_WORKER");
+    if (socket_server_worker == -1) {
+        log_error(LOGGER_STORAGE, "No se pudo iniciar el servidor de Master-Query.");
+        return;
+    }
+    log_info(LOGGER_STORAGE, "Servidor Master-Query iniciado y escuchando en el puerto %s \n", PUERTO_ESCUCHA);
+
+    // Iniciar hilos
+    pthread_create(&hilo_server_worker, NULL, escuchar_worker, NULL);
+    pthread_detach(hilo_server_worker);
+}
+
+void* escuchar_worker() {
+    log_info(LOGGER_STORAGE, "El hilo de escuchar_worker ha iniciado");
+    server_escuchar("STORAGE-WORKER", socket_server_worker);
+    if(!storage_terminado) log_warning(LOGGER_STORAGE, "El servidor de storage_worker termino inesperadamente.");
+    return NULL;
+}
+
+/*----------------------------------------------------------------------------------------------------------------------------*/
+
+int server_escuchar(char *server_name, int server_socket) {
+    while (!storage_terminado) {
+        int cliente_socket = esperar_cliente(server_socket, LOGGER_STORAGE);
+
+        if (cliente_socket == -1) {
+            log_warning(LOGGER_STORAGE, "[%s] Error al aceptar conexión. Reintentando...", server_name);
+            continue;
+        }
+
+        void* funcion;
+        if(server_socket == socket_server_worker) {
+            socket_worker = cliente_socket;
+            funcion = procesar_conexion_worker;
+        } else{
+            log_error(LOGGER_STORAGE, "SOCKET DESCONOCIDO");
+        }
+
+        pthread_t hilo_cliente;
+        t_procesar_conexion_args *args = malloc(sizeof(t_procesar_conexion_args));
+        if (!args) {
+            log_error(LOGGER_STORAGE, "[%s] Error al asignar memoria para las conexiones.", server_name);
+            close(cliente_socket);
+            continue;
+        }
+
+        args->log = LOGGER_STORAGE;
+        args->fd = cliente_socket;
+        args->server_name = strdup(server_name);
+
+        if (pthread_create(&hilo_cliente, NULL, funcion, (void*)args) != 0) {
+            log_error(LOGGER_STORAGE, "[%s] Error al crear hilo para cliente.", server_name);
+            free(args->server_name);
+            free(args);
+            close(cliente_socket);
+            continue;
+        }
+
+        pthread_detach(hilo_cliente);
+        log_info(LOGGER_STORAGE, "[%s] Hilo creado para procesar la conexión.", server_name);
+    }
+    return 0; // Este punto no se alcanza debido al ciclo infinito.
+}
+
+void* procesar_conexion_worker(void* void_args) {
+    t_procesar_conexion_args *args = (t_procesar_conexion_args *)void_args;
+    int socket_cliente = args->fd;
+    free(args->server_name);
+    free(args);
+
+    op_code cod;
+    while(1) {
+        ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
+        if (bytes_recibidos != sizeof(op_code)) {
+            if(storage_terminado) break;
+            log_warning(LOGGER_STORAGE, "CLIENTE DESCONECTADO");
+            break;
+        }
+
+        switch(cod) {
+            case HANDSHAKE_WORKER:
+                log_info(LOGGER_STORAGE, "HANDSHAKE_WORKER recibido");
+                break;
+            default:
+                log_warning(LOGGER_STORAGE, "Código de operación desconocido: %d", cod);
+                break;
+        }
+
+    }
+}
