@@ -3,7 +3,8 @@
 t_log* LOGGER_MASTER;
 t_config* CONFIG_MASTER;
 
-char* PUERTO_ESCUCHA;
+char* PUERTO_ESCUCHA_QUERY;
+char* PUERTO_ESCUCHA_WORKER;
 char* ALGORITMO_PLANIFICACION;
 int TIEMPO_AGING;
 char* LOG_LEVEL;
@@ -32,6 +33,8 @@ int main(int argc, char* argv[]) {
     iniciar_conexiones();
     iniciar_master();
 
+    pthread_exit(NULL);
+
     return 0;
 }
 
@@ -44,7 +47,8 @@ void inicializar_config(char* arg) {
     LOGGER_MASTER = iniciar_logger("master.log", "MASTER");
     CONFIG_MASTER = iniciar_config(config_path, "MASTER");
 
-    PUERTO_ESCUCHA = config_get_string_value(CONFIG_MASTER, "PUERTO_ESCUCHA");
+    PUERTO_ESCUCHA_WORKER = config_get_string_value(CONFIG_MASTER, "PUERTO_ESCUCHA_WORKER");
+    PUERTO_ESCUCHA_QUERY = config_get_string_value(CONFIG_MASTER, "PUERTO_ESCUCHA_QUERY");
     ALGORITMO_PLANIFICACION= config_get_string_value(CONFIG_MASTER, "ALGORITMO_PLANIFICACION");
     TIEMPO_AGING = config_get_int_value(CONFIG_MASTER, "TIEMPO_AGING");
     LOG_LEVEL = config_get_string_value(CONFIG_MASTER, "LOG_LEVEL");
@@ -57,20 +61,20 @@ void iniciar_master() {
 
 void iniciar_conexiones() {
     // Servidor Query
-    socket_server_query = iniciar_servidor(PUERTO_ESCUCHA, LOGGER_MASTER, IP_MASTER, "MASTER_QUERY");
+    socket_server_query = iniciar_servidor(PUERTO_ESCUCHA_QUERY, LOGGER_MASTER, IP_MASTER, "MASTER_QUERY");
     if (socket_server_query == -1) {
         log_error(LOGGER_MASTER, "No se pudo iniciar el servidor de Master-Query.");
         return;
     }
-    log_info(LOGGER_MASTER, "Servidor Master-Query iniciado y escuchando en el puerto %s \n", PUERTO_ESCUCHA);
+    log_info(LOGGER_MASTER, "Servidor Master-Query iniciado y escuchando en el puerto %s \n", PUERTO_ESCUCHA_QUERY);
 
     // Servidor Worker
-    socket_server_worker = iniciar_servidor(PUERTO_ESCUCHA, LOGGER_MASTER, IP_MASTER, "MASTER_WORKER");
+    socket_server_worker = iniciar_servidor(PUERTO_ESCUCHA_WORKER, LOGGER_MASTER, IP_MASTER, "MASTER_WORKER");
     if (socket_server_worker == -1) {
         log_error(LOGGER_MASTER, "No se pudo iniciar el servidor de Master-Worker.");
         return;
     }
-    log_info(LOGGER_MASTER, "Servidor Master-Worker iniciado y escuchando en el puerto %s \n", PUERTO_ESCUCHA);
+    log_info(LOGGER_MASTER, "Servidor Master-Worker iniciado y escuchando en el puerto %s \n", PUERTO_ESCUCHA_WORKER);
 
     // Iniciar hilos
     pthread_create(&hilo_server_query, NULL, escuchar_query, NULL);
@@ -82,22 +86,14 @@ void iniciar_conexiones() {
 
 void* escuchar_query() {
     log_info(LOGGER_MASTER, "El hilo de escuchar_query ha iniciado");
-
-    while(server_escuchar("MASTER-QUERY", socket_server_query)){
-        log_info(LOGGER_MASTER, "Conexion procesada");
-    }
-
+    server_escuchar("MASTER-QUERY", socket_server_query);
     if(!master_terminado) log_warning(LOGGER_MASTER, "El servidor de master_query termino inesperadamente.");
     return NULL;
 }
 
 void* escuchar_worker() {
     log_info(LOGGER_MASTER, "El hilo de escuchar_worker ha iniciado");
-
-    while(server_escuchar("MASTER-WORKER", socket_server_worker)){
-        log_info(LOGGER_MASTER, "Conexion procesada");
-    }    
-
+    server_escuchar("MASTER-WORKER", socket_server_worker);
     if(!master_terminado) log_warning(LOGGER_MASTER, "El servidor de master_worker termino inesperadamente.");
     return NULL;
 }
@@ -167,7 +163,7 @@ void* procesar_conexion_query(void* void_args) {
 
         switch(cod) {
             case HANDSHAKE_QUERY:
-                log_info(LOGGER_MASTER, "HANDSHAKE_QUEY recibido");
+                log_info(LOGGER_MASTER, "HANDSHAKE_QUERY recibido");
                 break;
             default:
                 log_warning(LOGGER_MASTER, "Código de operación desconocido: %d", cod);

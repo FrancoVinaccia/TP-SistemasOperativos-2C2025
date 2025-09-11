@@ -4,7 +4,8 @@
 extern t_log* LOGGER_MASTER;
 extern t_config* CONFIG_MASTER;
 
-extern char* PUERTO_ESCUCHA;
+extern char* PUERTO_ESCUCHA_WORKER;
+extern char* PUERTO_ESCUCHA_QUERY;
 extern char* ALGORITMO_PLANIFICACION;
 extern int TIEMPO_AGING;
 extern char* LOG_LEVEL;
