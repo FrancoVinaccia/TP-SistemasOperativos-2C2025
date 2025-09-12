@@ -3,5 +3,6 @@
 
 #include "../../../utils/src/utils/hello.h"
 #include "master.h"
+#include "comunicaciones.h"
 
 #endif //GESTOR_H_

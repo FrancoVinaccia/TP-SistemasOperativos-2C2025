@@ -41,7 +41,8 @@ typedef enum {
     HANDSHAKE_MASTER,
     HANDSHAKE_QUERY,
     HANDSHAKE_STORAGE,
-    HANDSHAKE_WORKER
+    HANDSHAKE_WORKER,
+    QUERY
 } op_code;
 
 typedef enum {
@@ -84,6 +85,7 @@ t_paquete* recibir_paquete(int);
 int enviar_paquete(t_paquete *, int);
 int recibir_entero(int);
 void enviar_respuesta(int, t_log*, op_code, int);
-void enviar_limpieza_proceso(int, uint32_t);
+void enviar_string(int, char*, op_code);
+char* recibir_string(int);
 
 #endif //UTILS_HELLO_H_

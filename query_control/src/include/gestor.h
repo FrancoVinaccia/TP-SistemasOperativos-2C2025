@@ -3,5 +3,6 @@
 
 #include "../../../utils/src/utils/hello.h"
 #include "query.h"
+#include "comunicaciones.h"
 
 #endif //GESTOR_H_SS

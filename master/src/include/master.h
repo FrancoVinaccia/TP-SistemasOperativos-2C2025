@@ -21,6 +21,11 @@ extern pthread_t hilo_server_worker;
 
 extern bool master_terminado;
 
+typedef struct {
+    char* query;
+    int prioridad;
+} t_handshake_query;
+
 void inicializar_config(char*);
 void iniciar_master();
 void iniciar_conexiones();

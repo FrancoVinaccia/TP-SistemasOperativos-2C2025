@@ -12,6 +12,9 @@ extern int socket_master;
 
 extern pthread_t hilo_com_master;
 
+extern char* query;
+extern int prioridad;
+
 void inicializar_config(char* arg);
 void iniciar_conexiones();
 void* manejar_comunicaciones_master();

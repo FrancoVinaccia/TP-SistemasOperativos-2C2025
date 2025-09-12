@@ -264,3 +264,37 @@ void enviar_respuesta(int socket, t_log* logger, op_code codigo, int rta) {
     }
     eliminar_paquete(paquete);
 }
+
+void enviar_string(int socket, char* string, op_code codigo) {
+	t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
+	uint32_t tam_string = strlen(string) + 1;
+
+	paquete->buffer->size = tam_string + sizeof(uint32_t);
+	paquete->buffer->stream = malloc(paquete->buffer->size);
+	int offset = 0;
+
+	memcpy(paquete->buffer->stream + offset, &tam_string, sizeof(uint32_t));
+	offset += sizeof(uint32_t);
+	memcpy(paquete->buffer->stream + offset, string, tam_string);
+
+	if (enviar_paquete(paquete, socket) == -1) {
+		log_error(logger_recibido, "Error al enviar el string");
+	}
+	eliminar_paquete(paquete);
+}
+
+char* recibir_string(int socket) {
+	t_paquete* paquete = recibir_paquete(socket);
+	void* stream = paquete->buffer->stream;
+	int offset = 0;
+
+	uint32_t tam_string;
+	memcpy(&tam_string, stream + offset, sizeof(uint32_t));
+	offset += sizeof(uint32_t);
+
+	char* string = malloc(tam_string);
+	memcpy(string, stream + offset, tam_string);
+
+	eliminar_paquete(paquete);
+	return string;
+}

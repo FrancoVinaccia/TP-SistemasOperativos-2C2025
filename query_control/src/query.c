@@ -11,19 +11,24 @@ int socket_master;
 
 pthread_t hilo_com_master;
 
+char* query;
+int prioridad;
+
 int main(int argc, char* argv[]) {
 
     if(argc != 4) {
-        printf("Uso: %s [archivo_config] [archivo_query] [prioridad]", argv[0]);
+        printf("Uso: %s [archivo_config] [archivo_query] [prioridad]\n", argv[0]);
         return -1;
     }
 
     char* config = argv[1];
-    char* query = argv[2];
-    int prioridad = atoi(argv[3]);
+    query = argv[2];
+    prioridad = atoi(argv[3]);
 
     inicializar_config(config);
     iniciar_conexiones();
+
+    pthread_exit(NULL);
 
     return 0;
 }
@@ -49,7 +54,7 @@ void iniciar_conexiones() {
         log_error(LOGGER_QUERY, "No se pudo conectar con el módulo Master");
         return;
     }
-    enviar_handshake(socket_master, HANDSHAKE_QUERY);
+    enviar_handshake_query(socket_master);
 
     // Iniciar hilos
     pthread_create(&hilo_com_master, NULL, manejar_comunicaciones_master, NULL);

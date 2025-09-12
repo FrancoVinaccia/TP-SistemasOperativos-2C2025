@@ -24,7 +24,7 @@ int id;
 int main(int argc, char* argv[]) {
 
     if(argc != 3) {
-        printf("Uso: %s [archivo_config] [ID Worker]", argv[0]);
+        printf("Uso: %s [archivo_config] [ID Worker] \n", argv[0]);
         return -1;
     }
 
@@ -34,6 +34,8 @@ int main(int argc, char* argv[]) {
     inicializar_config(config);
     iniciar_conexiones();
     iniciar_worker();
+
+    pthread_exit(NULL);
 
     return 0;
 }
@@ -109,6 +111,12 @@ void manejar_comu_master() {
         switch (cod) {
             case HANDSHAKE_MASTER:
                 log_info(LOGGER_WORKER, "HANDSHAKE_MASTER recibido");
+                break;
+            case QUERY:
+                char* query = recibir_string(socket_master);
+
+                log_info(LOGGER_WORKER, "QUERY recibido: %s", query);
+                free(query);
                 break;
             default:
                 log_warning(LOGGER_WORKER, "Código de operación desconocido: %d", cod);

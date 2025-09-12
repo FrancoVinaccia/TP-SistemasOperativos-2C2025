@@ -142,6 +142,8 @@ void* procesar_conexion_worker(void* void_args) {
         switch(cod) {
             case HANDSHAKE_WORKER:
                 log_info(LOGGER_STORAGE, "HANDSHAKE_WORKER recibido");
+                enviar_handshake(socket_cliente, HANDSHAKE_STORAGE);
+                socket_worker = socket_cliente;
                 break;
             default:
                 log_warning(LOGGER_STORAGE, "Código de operación desconocido: %d", cod);

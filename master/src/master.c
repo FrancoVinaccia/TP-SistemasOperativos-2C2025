@@ -163,7 +163,16 @@ void* procesar_conexion_query(void* void_args) {
 
         switch(cod) {
             case HANDSHAKE_QUERY:
-                log_info(LOGGER_MASTER, "HANDSHAKE_QUERY recibido");
+                t_handshake_query* handshake = recibir_handshake_query(socket_cliente);
+                log_info(LOGGER_MASTER, "HANDSHAKE_QUERY recibido: query='%s', prioridad=%d", handshake->query, handshake->prioridad);
+
+                enviar_handshake(socket_cliente, HANDSHAKE_MASTER);
+                socket_query = socket_cliente;
+
+                enviar_string(socket_worker, handshake->query, QUERY);
+
+                free(handshake->query);
+                free(handshake);
                 break;
             default:
                 log_warning(LOGGER_MASTER, "Código de operación desconocido: %d", cod);
@@ -192,6 +201,9 @@ void* procesar_conexion_worker(void* void_args) {
         switch(cod) {
             case HANDSHAKE_WORKER:
                 log_info(LOGGER_MASTER, "HANDSHAKE_WORKER recibido");
+                enviar_handshake(socket_cliente, HANDSHAKE_MASTER);
+
+                socket_worker = socket_cliente;
                 break;
             default:
                 log_warning(LOGGER_MASTER, "Código de operación desconocido: %d", cod);
