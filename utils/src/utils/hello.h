@@ -24,6 +24,8 @@
 #include <sys/time.h>
 #include <math.h>
 
+#define GREEN   "\x1b[32m"
+
 /**
 * @brief Imprime un saludo por consola
 * @param quien Módulo desde donde se llama a la función
@@ -42,7 +44,9 @@ typedef enum {
     HANDSHAKE_QUERY,
     HANDSHAKE_STORAGE,
     HANDSHAKE_WORKER,
-    QUERY
+    QUERY,
+    LECTURA,
+    FIN_QUERY
 } op_code;
 
 typedef enum {

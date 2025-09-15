@@ -15,9 +15,16 @@ extern pthread_t hilo_com_master;
 extern char* query;
 extern int prioridad;
 
+typedef struct {
+    char* file;
+    char* tag;
+    char* contenido;
+} t_lectura;
+
 void inicializar_config(char* arg);
 void iniciar_conexiones();
 void* manejar_comunicaciones_master();
 void manejar_comu_master();
+void terminar_query();
 
 #endif /* QUETRY_H_ */

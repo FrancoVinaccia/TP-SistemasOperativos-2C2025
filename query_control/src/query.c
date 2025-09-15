@@ -50,11 +50,13 @@ void inicializar_config(char* arg) {
 void iniciar_conexiones() {
     // Conexion a Master
     socket_master = crear_conexion(IP_MASTER, PUERTO_MASTER);
+    log_info(LOGGER_QUERY, GREEN "## Conexión al Master exitosa. IP: <%s>, Puerto: <%s>", IP_MASTER, PUERTO_MASTER);
     if(socket_master < 0) {
         log_error(LOGGER_QUERY, "No se pudo conectar con el módulo Master");
         return;
     }
     enviar_handshake_query(socket_master);
+    log_info(LOGGER_QUERY, GREEN "## Solicitud de ejecución de Query: <%s>, prioridad: <%d>", query, prioridad);
 
     // Iniciar hilos
     pthread_create(&hilo_com_master, NULL, manejar_comunicaciones_master, NULL);
@@ -77,12 +79,44 @@ void manejar_comu_master() {
 
         switch (cod) {
             case HANDSHAKE_MASTER:
-                log_info(LOGGER_QUERY, "HANDSHAKE_MASTER recibido");
+                log_info(LOGGER_QUERY, "Handshake Master recibido");
                 break;
+            
+            case LECTURA:
+                t_lectura* lectura = recibir_lectura(socket_master);
+
+                log_info(LOGGER_QUERY, GREEN "## Lectura realizada: Archivo <%s:%s>, contenido: <%s>", lectura->file, lectura->tag, lectura->contenido);
+
+                free(lectura->file);
+                free(lectura->tag);
+                free(lectura->contenido);
+                free(lectura);
+                break;
+
+            case FIN_QUERY:
+                int estado = recibir_entero(socket_master);
+                if(estado == 1) {
+                    log_info(LOGGER_QUERY, GREEN "## Query Finalizada - <EXITO>");
+                } else {
+                    log_error(LOGGER_QUERY, "## Query Finalizada - <ERROR>");
+                }
+
+                terminar_query();
+                break;
+
             default:
                 log_warning(LOGGER_QUERY, "Código de operación desconocido: %d", cod);
                 break;
         }
 
     }
+}
+
+void terminar_query() {
+    close(socket_master);
+
+    config_destroy(CONFIG_QUERY);
+    log_destroy(LOGGER_QUERY);
+
+    exit(EXIT_SUCCESS);
 }
