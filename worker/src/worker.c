@@ -61,7 +61,6 @@ void inicializar_config(char* arg) {
 }
 
 void iniciar_worker() {
-
 }
 
 void iniciar_conexiones() {
@@ -113,10 +112,13 @@ void manejar_comu_master() {
                 log_info(LOGGER_WORKER, "HANDSHAKE_MASTER recibido");
                 break;
             case QUERY:
-                char* query = recibir_string(socket_master);
+                t_query* query = recibir_query(socket_master);
 
-                log_info(LOGGER_WORKER, "QUERY recibido: %s", query);
-                free(query);
+                log_info(LOGGER_WORKER, GREEN "## Query <%d>: Se recibe la Query. El path de operaciones es: <%s>", query->id, query->path);
+
+                ejecutar_ciclo_instruccion(query);
+
+                log_info(LOGGER_WORKER, "Se termino el ciclo del query: %s", query->file);
                 break;
             default:
                 log_warning(LOGGER_WORKER, "Código de operación desconocido: %d", cod);

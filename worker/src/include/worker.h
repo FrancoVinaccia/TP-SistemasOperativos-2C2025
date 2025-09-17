@@ -22,6 +22,43 @@ extern pthread_t hilo_com_storage;
 
 extern int id;
 
+typedef struct {
+    uint32_t id;
+    char* path;
+    char* file;
+    char* tag;
+    int pc;
+} t_query; //Similar a PCB
+
+typedef struct {
+    char* nombre;
+    char* file;
+    char* tag;
+    char* param1; //puede ser null
+    char* param2; //puede ser null
+} t_instruccion;
+
+typedef struct {
+    char* file;
+    char* tag;
+    time_t ultimo_acceso;   // Para algoritmo LRU
+    int uso;                // Para algoritmo CLOCK-M
+    int modificado;         // Para algoritmo CLOCK-M
+} t_pagina;
+
+typedef enum {
+    CREATE,
+    TRUNCATE,
+    READ,
+    WRITE,
+    FLUSH,
+    COMMIT,
+    TAG, 
+    DELETE,
+    END,
+    ERR
+} t_inst;
+
 void inicializar_config(char* );
 void iniciar_worker();
 void iniciar_conexiones();

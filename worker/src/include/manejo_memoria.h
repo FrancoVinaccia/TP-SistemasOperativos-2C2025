@@ -1,0 +1,4 @@
+#ifndef MANEJO_MEMORIA_H_
+#define MANEJO_MEMORIA_H_
+
+#endif //MANEJO_MEMORIA_H_

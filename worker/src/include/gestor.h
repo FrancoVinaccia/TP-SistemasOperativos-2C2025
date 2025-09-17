@@ -3,5 +3,8 @@
 
 #include "../../../utils/src/utils/hello.h"
 #include "worker.h"
+#include "ciclo_instruccion.h"
+#include "manejo_memoria.h"
+#include "comunicaciones.h"
 
 #endif //GESTOR_H_
