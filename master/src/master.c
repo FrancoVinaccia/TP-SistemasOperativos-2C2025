@@ -169,7 +169,8 @@ void* procesar_conexion_query(void* void_args) {
                 enviar_handshake(socket_cliente, HANDSHAKE_MASTER);
                 socket_query = socket_cliente;
 
-                enviar_string(socket_worker, handshake->query, QUERY);
+                // FIXME: Tendria que enviar no solo la query si no que tambien el id de esta
+                // enviar_string(socket_worker, handshake->query, QUERY);
 
                 free(handshake->query);
                 free(handshake);
