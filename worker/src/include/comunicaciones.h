@@ -1,7 +1,12 @@
 #ifndef COMUNICACIONES_H_
 #define COMUNICACIONES_H_
 
-t_query* recibir_query(int socket);
-t_query* deserializar_query(t_buffer* buffer)
+void enviar_file_tag_storage(char*, char*, op_code);
+void enviar_truncate(char*, char*, int);
+void enviar_tag(char*, char*, char*);
+void enviar_fin_query(int, uint32_t);
+
+t_query* recibir_query(int);
+t_query* deserializar_query(t_buffer*);
 
 #endif //COMUNICACIONES_H_

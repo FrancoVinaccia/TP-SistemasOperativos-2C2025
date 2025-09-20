@@ -46,13 +46,17 @@ typedef enum {
     HANDSHAKE_WORKER,
     QUERY,
     LECTURA,
-    FIN_QUERY
+    FIN_QUERY,
+    INST_CREATE,
+    INST_TRUNCATE,
+    INST_WRITE,
+    INST_READ,
+    INST_TAG,
+    INST_COMMIT,
+    INST_FLUSH,
+    INST_DELETE,
+    INST_END,
 } op_code;
-
-typedef enum {
-    WRITE,
-    READ
-} instrucciones;
 
 typedef struct {
 	int size;

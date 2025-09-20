@@ -142,7 +142,7 @@ void* procesar_conexion_worker(void* void_args) {
         switch(cod) {
             case HANDSHAKE_WORKER:
                 log_info(LOGGER_STORAGE, "HANDSHAKE_WORKER recibido");
-                enviar_handshake(socket_cliente, HANDSHAKE_STORAGE);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, HANDSHAKE_STORAGE, 64);
                 socket_worker = socket_cliente;
                 break;
             default:

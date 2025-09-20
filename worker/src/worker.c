@@ -121,7 +121,7 @@ void manejar_comu_master() {
                 log_info(LOGGER_WORKER, "Se termino el ciclo del query: %s", query->file);
                 break;
             default:
-                log_warning(LOGGER_WORKER, "Código de operación desconocido: %d", cod);
+                log_warning(LOGGER_WORKER, "Código de operación desconocido: %d en server MASTER", cod);
                 break;
         }
 
@@ -131,18 +131,19 @@ void manejar_comu_master() {
 void manejar_comu_storage() {
     op_code cod;
     while (1) {
-        ssize_t bytes_recibidos = recv(socket_master, &cod, sizeof(op_code), MSG_WAITALL);
+        ssize_t bytes_recibidos = recv(socket_storage, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             log_error(LOGGER_WORKER, "CLIENTE DESCONECTADO");
             break;
         }
 
         switch (cod) {
-            case HANDSHAKE_MASTER:
-                log_info(LOGGER_WORKER, "HANDSHAKE_MASTER recibido");
+            case HANDSHAKE_STORAGE:
+                TAM_BLOQUE = recibir_entero(socket_storage);
+                iniciar_memoria();
                 break;
             default:
-                log_warning(LOGGER_WORKER, "Código de operación desconocido: %d", cod);
+                log_warning(LOGGER_WORKER, "Código de operación desconocido: %d en server STORAGE", cod);
                 break;
         }
 

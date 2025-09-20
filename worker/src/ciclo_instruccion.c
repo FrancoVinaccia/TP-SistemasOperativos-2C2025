@@ -23,7 +23,7 @@ t_instruccion* query_interpreter(t_query* query) {
         return NULL;
     }
 
-    char* line[100];
+    char line[100];
     int current_line = 0;
     while (fgets(line, sizeof(line), file) != NULL) {
         if (current_line == query->pc) {
@@ -53,7 +53,6 @@ t_inst string_to_inst(char* nombre) {
     if (strcmp(nombre, "COMMIT") == 0) return COMMIT;
     if (strcmp(nombre, "READ") == 0) return READ;
     if (strcmp(nombre, "TAG") == 0) return TAG;
-    if (strcmp(nombre, "MATERIAS") == 0) return MATERIAS;
     if (strcmp(nombre, "DELETE") == 0) return DELETE;
     if (strcmp(nombre, "END") == 0) return END;
     return ERR;
@@ -63,39 +62,39 @@ void execute(t_query* query, t_instruccion* inst) {
     t_inst cod = string_to_inst(inst->nombre);
     switch(cod) {
         case CREATE:
-            // Lógica para CREATE
+            enviar_file_tag_storage(inst->file, inst->tag, INST_CREATE);
             loguear_y_sumar_pc(query, inst);
             break;
         case TRUNCATE:
-            // Lógica para TRUNCATE
-            loguear_y_sumar_pc(query, inst);
-            break;
-        case READ:
-            // Lógica para READ
+            enviar_truncate(inst->file, inst->tag, atoi(inst->param1));
             loguear_y_sumar_pc(query, inst);
             break;
         case WRITE:
-            // Lógica para WRITE
+            write_mem(inst->file, inst->tag, atoi(inst->param1), inst->param2);
             loguear_y_sumar_pc(query, inst);
             break;
-        case FLUSH:
-            // Lógica para FLUSH
-            loguear_y_sumar_pc(query, inst);
-            break;
-        case COMMIT:
-            // Lógica para COMMIT
+        case READ:
+            read_mem(inst->file, inst->tag, atoi(inst->param1), atoi(inst->param2));
             loguear_y_sumar_pc(query, inst);
             break;
         case TAG:
-            // Lógica para TAG
+            enviar_tag(inst->file, inst->tag, inst->param1);
+            loguear_y_sumar_pc(query, inst);
+            break;
+        case COMMIT:
+            enviar_file_tag_storage(inst->file, inst->tag, INST_COMMIT);
+            loguear_y_sumar_pc(query, inst);
+            break;
+        case FLUSH:
+            flush(inst->file, inst->tag);
             loguear_y_sumar_pc(query, inst);
             break;
         case DELETE:
-            // Lógica para DELETE
+            enviar_file_tag_storage(inst->file, inst->tag, INST_DELETE);
             loguear_y_sumar_pc(query, inst);
             break;
         case END:
-            // Lógica para END
+            enviar_fin_query(socket_master, query->id);
             loguear_y_sumar_pc(query, inst);
             break;
         case ERR:
@@ -104,7 +103,7 @@ void execute(t_query* query, t_instruccion* inst) {
     }
 }
 
-void logear_y_sumar_pc(t_query* query, t_instruccion* inst) {
+void loguear_y_sumar_pc(t_query* query, t_instruccion* inst) {
     log_info(LOGGER_WORKER, GREEN "## Query <%d>: - Instrucción realizada: <%s>", query->id, inst->nombre);
     query->pc += 1;
 }
