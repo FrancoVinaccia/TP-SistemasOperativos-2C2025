@@ -3,5 +3,7 @@
 
 #include "../../../utils/src/utils/hello.h"
 #include "storage.h"
+#include "comunicaciones.h"
+#include "manejo_archivos.h"
 
 #endif //GESTOR_H_

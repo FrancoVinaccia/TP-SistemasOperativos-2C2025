@@ -1,0 +1,14 @@
+#ifndef MANEJO_ARCHIVOS_H_ 
+#define MANEJO_ARCHIVOS_H_ 
+
+void iniciar_super(int, int, char*);
+void iniciar_fresh_start();
+void resetear_carpetas();
+void crear_archivos_bloques();
+void crear_initial_file();
+void inicializar_bitmap();
+
+void marcar_bloque_en_bitmap(int, int);
+void actualizar_block_hash_index(int);
+
+#endif //MANEJO_ARCHIVOS_H_

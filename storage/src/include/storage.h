@@ -11,6 +11,8 @@ extern int RETARDO_OPERACION;
 extern int RETARDO_ACCESO_BLOQUE;
 extern char* LOG_LEVEL;
 extern char* IP_STORAGE;
+extern int TAM_FS;
+extern int TAM_BLOQUES;
 
 extern int socket_server_worker;
 extern int socket_worker;

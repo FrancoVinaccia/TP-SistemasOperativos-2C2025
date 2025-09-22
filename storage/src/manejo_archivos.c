@@ -1,0 +1,219 @@
+#include "include/gestor.h"
+
+void iniciar_super(int tam_fs, int tam_bloque, char* dir) {
+    char path[256];
+    strcpy(path, "/home/utnso/");
+    strcat(path, dir);
+    strcat(path, "superblock.config");
+    
+    FILE* super = fopen(path, "w");
+      if (super == NULL) {
+        perror("Error al abrir el archivo super");
+        exit(EXIT_FAILURE);
+    }
+
+    fprintf(super, "FS_SIZE=%d\n", tam_fs);
+    fprintf(super, "BLOCK_SIZE=%d\n", tam_bloque);
+
+    fclose(super);
+
+    printf(GREEN "Superbloque creado en %s\n", path);
+}
+
+void iniciar_fresh_start() {
+    resetear_carpetas();
+    crear_archivos_bloques();
+    crear_initial_file();
+}
+
+void resetear_carpetas() {
+    char comando[512];
+    
+    // Eliminar las carpetas y archivos
+    sprintf(comando, "rm -rf %s/physical_blocks", PUNTO_MONTAJE);
+    system(comando);
+    
+    sprintf(comando, "rm -rf %s/files", PUNTO_MONTAJE);
+    system(comando);
+    
+    sprintf(comando, "rm -f %s/block_hash_index.config", PUNTO_MONTAJE);
+    system(comando);
+    
+    sprintf(comando, "rm -f %s/bitmap.bin", PUNTO_MONTAJE);
+    system(comando);
+    
+    // Crear carpetas en el punto de montaje
+    sprintf(comando, "mkdir %s/physical_blocks", PUNTO_MONTAJE);
+    system(comando);
+    
+    sprintf(comando, "mkdir %s/files", PUNTO_MONTAJE);
+    system(comando);
+    
+    // Crear archivos en el punto de montaje
+    sprintf(comando, "touch %s/block_hash_index.config", PUNTO_MONTAJE);
+    system(comando);
+    
+    sprintf(comando, "touch %s/bitmap.bin", PUNTO_MONTAJE);
+    system(comando);
+    
+    inicializar_bitmap(); 
+    
+    printf(GREEN "Carpetas y archivos reseteados correctamente en %s\n", PUNTO_MONTAJE);
+}
+
+void inicializar_bitmap() {
+    char path[256];
+    strcpy(path, PUNTO_MONTAJE);
+    strcat(path, "/bitmap.bin");
+
+    FILE* bitmap = fopen(path, "wb");
+    if (bitmap == NULL) {
+        perror("Error al abrir el archivo bitmap");
+        exit(EXIT_FAILURE);
+    }
+
+    // Inicializar el bitmap con ceros
+    int cant_bloques = TAM_FS / TAM_BLOQUES;
+    int cant_bytes_bitmap = (cant_bloques + 7) / 8;
+
+    char buffer[cant_bytes_bitmap];
+    memset(buffer, 0, cant_bytes_bitmap);
+
+    fwrite(buffer, sizeof(char), cant_bytes_bitmap, bitmap);
+
+    fclose(bitmap);
+    printf(GREEN "Bitmap inicializado en %s\n", path);
+}
+
+void crear_archivos_bloques() {
+    int cant_bloques = TAM_FS / TAM_BLOQUES;
+
+    for(int i = 0; i < cant_bloques; i++) {
+        char path[256];
+        snprintf(path, sizeof(path), "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, i);
+        
+        FILE* bloque = fopen(path, "wb");
+        if (bloque == NULL) {
+            perror("Error al crear archivo de bloque");
+            exit(EXIT_FAILURE);
+        }
+        
+        // Inicializar el bloque con ceros
+        char buffer[TAM_BLOQUES];
+        memset(buffer, 0, TAM_BLOQUES);
+        fwrite(buffer, sizeof(char), TAM_BLOQUES, bloque);
+        
+        fclose(bloque);
+    }
+}
+
+void crear_initial_file() {
+    // 1. Crear el directorio para el archivo initial_file
+    char file_dir[256];
+    snprintf(file_dir, sizeof(file_dir), "%s/files/initial_file", PUNTO_MONTAJE);
+    
+    if (mkdir(file_dir, 0755) == -1) {
+        perror("Error al crear directorio initial_file");
+        exit(EXIT_FAILURE);
+    }
+    
+    // 2. Crear el tag BASE
+    char tag_dir[256];
+    snprintf(tag_dir, sizeof(tag_dir), "%s/BASE", file_dir);
+    
+    if (mkdir(tag_dir, 0755) == -1) {
+        perror("Error al crear directorio BASE");
+        exit(EXIT_FAILURE);
+    }
+    
+    // 3. Crear el archivo de metadatos del tag
+    char metadata_path[256];
+    snprintf(metadata_path, sizeof(metadata_path), "%s/metadata.config", tag_dir);
+    
+    FILE* metadata = fopen(metadata_path, "w");
+    if (metadata == NULL) {
+        perror("Error al crear metadata.config");
+        exit(EXIT_FAILURE);
+    }
+    
+    fprintf(metadata, "SIZE=1\n");          // 1 bloque lógico
+    fprintf(metadata, "BLOCKS=[0]\n");      // Bloque físico 0 asignado
+    
+    fclose(metadata);
+    
+    // 4. Llenar el bloque físico 0 con el carácter '0'
+    char block_path[256];
+    snprintf(block_path, sizeof(block_path), "%s/physical_blocks/block0000.dat", PUNTO_MONTAJE);
+    
+    FILE* bloque = fopen(block_path, "wb");
+    if (bloque == NULL) {
+        perror("Error al abrir bloque físico 0");
+        exit(EXIT_FAILURE);
+    }
+    
+    // Llenar con el carácter '0' (ASCII 48)
+    char buffer[TAM_BLOQUES];
+    memset(buffer, '0', TAM_BLOQUES);
+    fwrite(buffer, sizeof(char), TAM_BLOQUES, bloque);
+    
+    fclose(bloque);
+    
+    // 5. Marcar el bloque 0 como ocupado en el bitmap
+    marcar_bloque_en_bitmap(0, 1);
+    
+    // 6. Actualizar el block_hash_index.config
+    actualizar_block_hash_index(0);
+    
+    printf(GREEN "Initial file creado con tag BASE y bloque físico 0 asignado\n");
+}
+
+void marcar_bloque_en_bitmap(int numero_bloque, int ocupado) {
+    char path[256];
+    snprintf(path, sizeof(path), "%s/bitmap.bin", PUNTO_MONTAJE);
+    
+    FILE* bitmap = fopen(path, "r+b");
+    if (bitmap == NULL) {
+        perror("Error al abrir bitmap");
+        exit(EXIT_FAILURE);
+    }
+    
+    int byte_pos = numero_bloque / 8;
+    int bit_pos = numero_bloque % 8;
+    
+    // Leer el byte correspondiente
+    fseek(bitmap, byte_pos, SEEK_SET);
+    unsigned char byte_actual;
+    fread(&byte_actual, sizeof(unsigned char), 1, bitmap);
+    
+    // Modificar el bit
+    if (ocupado) {
+        byte_actual |= (1 << (7 - bit_pos));    // Poner bit en 1
+    } else {
+        byte_actual &= ~(1 << (7 - bit_pos));   // Poner bit en 0
+    }
+    
+    // Escribir el byte modificado
+    fseek(bitmap, byte_pos, SEEK_SET);
+    fwrite(&byte_actual, sizeof(unsigned char), 1, bitmap);
+    
+    fclose(bitmap);
+}
+
+void actualizar_block_hash_index(int bloque_fisico) {
+    char path[256];
+    snprintf(path, sizeof(path), "%s/block_hash_index.config", PUNTO_MONTAJE);
+    
+    FILE* index_file = fopen(path, "a");
+    if (index_file == NULL) {
+        perror("Error al abrir block_hash_index.config");
+        exit(EXIT_FAILURE);
+    }
+    
+    char* hash = crypto_md5("block"+bloque_fisico, strlen("block"+bloque_fisico));
+
+    fprintf(index_file, "%s=%s\n", hash, "block"+bloque_fisico);
+
+    fclose(index_file);
+}
+
+

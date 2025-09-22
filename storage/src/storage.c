@@ -11,6 +11,9 @@ int RETARDO_ACCESO_BLOQUE;
 char* LOG_LEVEL;
 char* IP_STORAGE;
 
+int TAM_FS;
+int TAM_BLOQUES;
+
 int socket_server_worker;
 int socket_worker;
 
@@ -19,6 +22,15 @@ pthread_t hilo_server_worker;
 bool storage_terminado = false;
 
 int main(int argc, char* argv[]) {
+
+    if(strcmp(argv[1], "SUPER") == 0) {
+        if(argc != 5) {
+            printf("Uso: %s SUPER [tam_fs] [tam_bloque] [directorio]", argv[0]);
+        }
+        iniciar_super(atoi(argv[2]), atoi(argv[3]), argv[4]);
+
+        return 0;
+    }
 
     if(argc != 2) {
         printf("Uso: %s [config]", argv[0]);
@@ -52,10 +64,23 @@ void inicializar_config(char* arg) {
     RETARDO_ACCESO_BLOQUE = config_get_int_value(CONFIG_STORAGE, "RETARDO_ACCESO_BLOQUE");
     LOG_LEVEL = config_get_string_value(CONFIG_STORAGE, "LOG_LEVEL");
     IP_STORAGE = config_get_string_value(CONFIG_STORAGE, "IP_MASTER");
+
+    t_config* CONFIG_SUPER = iniciar_config(PUNTO_MONTAJE + "/superblock.config", "SUPERBLOCK");
+
+    TAM_FS = config_get_int_value(CONFIG_SUPER, "TAM_FS");
+    TAM_BLOQUES = config_get_int_value(CONFIG_SUPER, "TAM_BLOQUES");
+    
+    config_destroy(CONFIG_SUPER);
 }
 
 void iniciar_storage() {
-    
+    if(FRESH_START) {
+        log_info(LOGGER_STORAGE, "Iniciando Storage en Fresh Start...");
+        iniciar_fresh_start();
+    } else {
+        log_info(LOGGER_STORAGE, "Iniciando Storage en modo normal...");
+        // TODO
+    }
 }
 
 void iniciar_conexiones() {

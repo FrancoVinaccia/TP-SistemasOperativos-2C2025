@@ -6,6 +6,7 @@
 #include <../commons/log.h>
 #include <../commons/string.h>
 #include <../commons/config.h>
+#include <../commons/crypto.h>
 #include <readline/readline.h>
 #include <signal.h>
 #include <unistd.h>
@@ -23,6 +24,7 @@
 #include <errno.h>
 #include <sys/time.h>
 #include <math.h>
+#include <unistd.h>
 
 #define GREEN   "\x1b[32m"
 
