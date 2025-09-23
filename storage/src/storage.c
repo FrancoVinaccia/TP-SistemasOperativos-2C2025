@@ -65,10 +65,13 @@ void inicializar_config(char* arg) {
     LOG_LEVEL = config_get_string_value(CONFIG_STORAGE, "LOG_LEVEL");
     IP_STORAGE = config_get_string_value(CONFIG_STORAGE, "IP_MASTER");
 
-    t_config* CONFIG_SUPER = iniciar_config(PUNTO_MONTAJE + "/superblock.config", "SUPERBLOCK");
+    char super_path[256];
+    strcpy(super_path, PUNTO_MONTAJE);
+    strcat(super_path, "/superblock.config");
+    t_config* CONFIG_SUPER = iniciar_config(super_path, "SUPERBLOCK");
 
-    TAM_FS = config_get_int_value(CONFIG_SUPER, "TAM_FS");
-    TAM_BLOQUES = config_get_int_value(CONFIG_SUPER, "TAM_BLOQUES");
+    TAM_FS = config_get_int_value(CONFIG_SUPER, "FS_SIZE");
+    TAM_BLOQUES = config_get_int_value(CONFIG_SUPER, "BLOCK_SIZE");
     
     config_destroy(CONFIG_SUPER);
 }
@@ -167,8 +170,32 @@ void* procesar_conexion_worker(void* void_args) {
         switch(cod) {
             case HANDSHAKE_WORKER:
                 log_info(LOGGER_STORAGE, "HANDSHAKE_WORKER recibido");
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, HANDSHAKE_STORAGE, 64);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, HANDSHAKE_STORAGE, TAM_BLOQUES);
                 socket_worker = socket_cliente;
+                break;
+            case INST_CREATE:
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_CREATE, 1);
+                break;
+            case INST_TRUNCATE:
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TRUNCATE, 1);
+                break;
+            case INST_WRITE:
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_WRITE, 1);
+                break;
+            case INST_READ:
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_READ, 1);
+                break;
+            case INST_TAG:
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TAG, 1);
+                break;
+            case INST_COMMIT:
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_COMMIT, 1);
+                break;
+            case INST_FLUSH:
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_FLUSH, 1);
+                break;
+            case INST_DELETE:
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_DELETE, 1);
                 break;
             default:
                 log_warning(LOGGER_STORAGE, "Código de operación desconocido: %d", cod);

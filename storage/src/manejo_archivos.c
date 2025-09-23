@@ -4,7 +4,7 @@ void iniciar_super(int tam_fs, int tam_bloque, char* dir) {
     char path[256];
     strcpy(path, "/home/utnso/");
     strcat(path, dir);
-    strcat(path, "superblock.config");
+    strcat(path, "/superblock.config");
     
     FILE* super = fopen(path, "w");
       if (super == NULL) {
@@ -110,7 +110,8 @@ void crear_archivos_bloques() {
 void crear_initial_file() {
     // 1. Crear el directorio para el archivo initial_file
     char file_dir[256];
-    snprintf(file_dir, sizeof(file_dir), "%s/files/initial_file", PUNTO_MONTAJE);
+    strcpy(file_dir, PUNTO_MONTAJE);
+    strcat(file_dir, "/files/initial_file");
     
     if (mkdir(file_dir, 0755) == -1) {
         perror("Error al crear directorio initial_file");
@@ -119,7 +120,8 @@ void crear_initial_file() {
     
     // 2. Crear el tag BASE
     char tag_dir[256];
-    snprintf(tag_dir, sizeof(tag_dir), "%s/BASE", file_dir);
+    strcpy(tag_dir, file_dir);
+    strcat(tag_dir, "/BASE");
     
     if (mkdir(tag_dir, 0755) == -1) {
         perror("Error al crear directorio BASE");
@@ -128,7 +130,8 @@ void crear_initial_file() {
     
     // 3. Crear el archivo de metadatos del tag
     char metadata_path[256];
-    snprintf(metadata_path, sizeof(metadata_path), "%s/metadata.config", tag_dir);
+    strcpy(metadata_path, tag_dir);
+    strcat(metadata_path, "/metadata.config");
     
     FILE* metadata = fopen(metadata_path, "w");
     if (metadata == NULL) {
@@ -143,9 +146,10 @@ void crear_initial_file() {
     
     // 4. Llenar el bloque físico 0 con el carácter '0'
     char block_path[256];
-    snprintf(block_path, sizeof(block_path), "%s/physical_blocks/block0000.dat", PUNTO_MONTAJE);
+    strcpy(block_path, PUNTO_MONTAJE);
+    strcat(block_path, "/physical_blocks/block0000.dat");
     
-    FILE* bloque = fopen(block_path, "wb");
+    FILE* bloque = fopen(block_path, "rb+");
     if (bloque == NULL) {
         perror("Error al abrir bloque físico 0");
         exit(EXIT_FAILURE);
@@ -169,7 +173,8 @@ void crear_initial_file() {
 
 void marcar_bloque_en_bitmap(int numero_bloque, int ocupado) {
     char path[256];
-    snprintf(path, sizeof(path), "%s/bitmap.bin", PUNTO_MONTAJE);
+    strcpy(path, PUNTO_MONTAJE);
+    strcat(path, "/bitmap.bin");
     
     FILE* bitmap = fopen(path, "r+b");
     if (bitmap == NULL) {
@@ -201,7 +206,8 @@ void marcar_bloque_en_bitmap(int numero_bloque, int ocupado) {
 
 void actualizar_block_hash_index(int bloque_fisico) {
     char path[256];
-    snprintf(path, sizeof(path), "%s/block_hash_index.config", PUNTO_MONTAJE);
+    strcpy(path, PUNTO_MONTAJE);
+    strcat(path, "/block_hash_index.config");
     
     FILE* index_file = fopen(path, "a");
     if (index_file == NULL) {
@@ -209,9 +215,11 @@ void actualizar_block_hash_index(int bloque_fisico) {
         exit(EXIT_FAILURE);
     }
     
-    char* hash = crypto_md5("block"+bloque_fisico, strlen("block"+bloque_fisico));
+    char bloque[32];
+    snprintf(bloque, sizeof(bloque), "block%04d", bloque_fisico);
+    char* hash = crypto_md5(bloque, strlen(bloque));
 
-    fprintf(index_file, "%s=%s\n", hash, "block"+bloque_fisico);
+    fprintf(index_file, "%s=%s\n", hash, bloque);
 
     fclose(index_file);
 }

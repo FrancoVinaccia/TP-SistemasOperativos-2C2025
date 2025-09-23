@@ -95,7 +95,7 @@ t_config* iniciar_config(char *file_name, char *name) {
 	if (nuevo_config == NULL)
 	{
 		perror("Error creando el config ");
-		printf("%s", name);
+		printf("%s\n", name);
 		exit(EXIT_FAILURE);
 	};
 	return nuevo_config;
