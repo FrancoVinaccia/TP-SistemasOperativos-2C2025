@@ -45,6 +45,8 @@ int main(int argc, char* argv[]) {
     iniciar_conexiones();
     iniciar_master();
 
+    intentar_mover_a_execute();
+
     pthread_exit(NULL);
 
     return 0;
@@ -179,7 +181,7 @@ void* procesar_conexion_query(void* void_args) {
             log_warning(LOGGER_MASTER, "CLIENTE DESCONECTADO");
             break;
         }
-
+//👽​
         switch(cod) {
             case HANDSHAKE_QUERY:
                 t_handshake_query* handshake = recibir_handshake_query(socket_cliente);
@@ -257,7 +259,6 @@ void* procesar_conexion_worker(void* void_args) {
     return NULL;
 }
 
-
 uint32_t asignar_qid() {
     
     pthread_mutex_lock(&mutex_qid);
@@ -266,4 +267,8 @@ uint32_t asignar_qid() {
     pthread_mutex_unlock(&mutex_qid);
 
     return qid;
+}
+
+void terminar_master(){ 
+    //TODO:
 }
