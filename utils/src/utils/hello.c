@@ -251,6 +251,18 @@ int recibir_entero(int socket) {
 	return entero;
 }
 
+uint32_t recibir_id(int socket) {
+	t_paquete* paquete = recibir_paquete(socket);
+	uint32_t entero;
+	void* stream = paquete->buffer->stream;
+
+	memcpy(&entero, stream, sizeof(uint32_t));
+	eliminar_paquete(paquete);
+
+	return entero;
+}
+
+
 void enviar_respuesta(int socket, t_log* logger, op_code codigo, int rta) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
 

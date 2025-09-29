@@ -94,6 +94,7 @@ void eliminar_paquete(t_paquete*);
 t_paquete* recibir_paquete(int);
 int enviar_paquete(t_paquete *, int);
 int recibir_entero(int);
+uint32_t recibir_id(int socket);
 void enviar_respuesta(int, t_log*, op_code, int);
 void enviar_string(int, char*, op_code);
 char* recibir_string(int);

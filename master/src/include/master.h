@@ -4,6 +4,8 @@
 extern t_log* LOGGER_MASTER;
 extern t_config* CONFIG_MASTER;
 
+extern int contador_qids;
+
 extern char* PUERTO_ESCUCHA_WORKER;
 extern char* PUERTO_ESCUCHA_QUERY;
 extern char* ALGORITMO_PLANIFICACION;
@@ -21,10 +23,38 @@ extern pthread_t hilo_server_worker;
 
 extern bool master_terminado;
 
+extern t_list* cola_ready;
+extern t_list* cola_exec;
+extern t_list* cola_exit; //tal vez no haga falta
+
+extern pthread_mutex_t mutex_qid;
+
+extern pthread_mutex_t mutex_cola_ready;
+
+extern t_list* lista_workers;
+
 typedef struct {
     char* query;
     int prioridad;
 } t_handshake_query;
+
+typedef struct {
+    int id;
+    int socket;
+    bool libre;
+    uint32_t qid_ejecutando;
+	pthread_mutex_t mutex_worker;
+} t_worker;
+
+typedef struct {
+	uint32_t qid;
+    int socket;
+    int prioridad;
+	int pc;
+	t_estado estado;
+	char* path;
+    pthread_mutex_t mutex_query;
+} t_query;
 
 void inicializar_config(char*);
 void iniciar_master();
@@ -34,5 +64,6 @@ void* escuchar_worker();
 int server_escuchar(char*, int);
 void* procesar_conexion_query(void*);
 void* procesar_conexion_worker(void*);
+uint32_t asignar_qid();
 
 #endif /* MASTER_H_ */

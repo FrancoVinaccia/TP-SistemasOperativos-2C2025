@@ -1,5 +1,7 @@
 #include "include/gestor.h"
 
+int contador_qids = 0;
+
 t_log* LOGGER_MASTER;
 t_config* CONFIG_MASTER;
 
@@ -18,7 +20,17 @@ int socket_worker;
 pthread_t hilo_server_query;
 pthread_t hilo_server_worker;
 
+pthread_mutex_t mutex_qid;
+
+pthread_mutex_t mutex_cola_ready;
+
 bool master_terminado = false;
+
+t_list* cola_ready;
+t_list* cola_exec;
+t_list* cola_exit;
+
+ t_list* lista_workers;
 
 int main(int argc, char* argv[]) {
 
@@ -56,7 +68,14 @@ void inicializar_config(char* arg) {
 }
 
 void iniciar_master() {
-    
+    cola_ready = list_create();
+    cola_exec = list_create();
+    cola_exit = list_create();
+
+    lista_workers = list_create();
+
+    pthread_mutex_init(&mutex_cola_ready, NULL);
+    pthread_mutex_init(&mutex_qid, NULL);
 }
 
 void iniciar_conexiones() {
@@ -164,13 +183,25 @@ void* procesar_conexion_query(void* void_args) {
         switch(cod) {
             case HANDSHAKE_QUERY:
                 t_handshake_query* handshake = recibir_handshake_query(socket_cliente);
+
+                t_query* query_nueva = malloc(sizeof(t_query));
+                query_nueva->estado = READY;
+                query_nueva->prioridad = handshake->prioridad;
+                query_nueva->path = handshake->query;
+                query_nueva->qid = asignar_qid();
+                query_nueva->pc = 0;
+                query_nueva->socket = socket_cliente;
+                pthread_mutex_init(&query_nueva->mutex_query, NULL);
+
+
+                pthread_mutex_lock(&mutex_cola_ready);
+                list_add(cola_ready, query_nueva);
+                pthread_mutex_unlock(&mutex_cola_ready);
+
                 log_info(LOGGER_MASTER, "HANDSHAKE_QUERY recibido: query='%s', prioridad=%d", handshake->query, handshake->prioridad);
 
                 enviar_handshake(socket_cliente, HANDSHAKE_MASTER);
                 socket_query = socket_cliente;
-
-                // FIXME: Tendria que enviar no solo la query si no que tambien el id de esta
-                // enviar_string(socket_worker, handshake->query, QUERY);
 
                 free(handshake->query);
                 free(handshake);
@@ -201,10 +232,21 @@ void* procesar_conexion_worker(void* void_args) {
 
         switch(cod) {
             case HANDSHAKE_WORKER:
+                int id = recibir_id(socket_cliente);
+
+                t_worker* worker_nuevo = malloc(sizeof (t_worker));
+                worker_nuevo->libre = true;
+                worker_nuevo->id = id;
+                worker_nuevo->socket = socket_cliente;
+                pthread_mutex_init(&worker_nuevo->mutex_worker, NULL);
+
                 log_info(LOGGER_MASTER, "HANDSHAKE_WORKER recibido");
                 enviar_handshake(socket_cliente, HANDSHAKE_MASTER);
 
                 socket_worker = socket_cliente;
+
+                list_add(lista_workers, worker_nuevo);
+                
                 break;
             default:
                 log_warning(LOGGER_MASTER, "Código de operación desconocido: %d", cod);
@@ -213,4 +255,15 @@ void* procesar_conexion_worker(void* void_args) {
 
     }
     return NULL;
+}
+
+
+uint32_t asignar_qid() {
+    
+    pthread_mutex_lock(&mutex_qid);
+    uint32_t qid = contador_qids;
+    contador_qids ++;
+    pthread_mutex_unlock(&mutex_qid);
+
+    return qid;
 }
