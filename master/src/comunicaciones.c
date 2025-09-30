@@ -2,6 +2,56 @@
 
 // ENVIO DE PAQUETES
 
+void enviar_query_worker(int socket, t_query* query) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(QUERY);
+
+    uint32_t path_len = strlen(query->path) + 1; // +1 por '\0'
+
+    paquete->buffer->size = sizeof(uint32_t)   // qid
+                          + sizeof(int)        // pc
+                          + sizeof(uint32_t)   // longitud del path
+                          + path_len;          // path
+
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int desplazamiento = 0;
+
+    memcpy(paquete->buffer->stream + desplazamiento, &query->qid, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &query->pc, sizeof(int));
+    desplazamiento += sizeof(int);
+
+    memcpy(paquete->buffer->stream + desplazamiento, &path_len, sizeof(uint32_t));
+    desplazamiento += sizeof(uint32_t);
+
+    memcpy(paquete->buffer->stream + desplazamiento, query->path, path_len);
+    desplazamiento += path_len;
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_MASTER, "Error al enviar el proceso al worker");
+    }
+    eliminar_paquete(paquete);
+}
+
+//estado = 1 exito, = 0 error
+void enviar_finalizacion_query(int socket, int estado) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(FIN_QUERY);
+
+    paquete->buffer->size = sizeof(int);
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+
+    memcpy(paquete->buffer->stream, &estado, sizeof(int));
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_MASTER, "Error al enviar finalización de query al worker");
+    }
+
+    eliminar_paquete(paquete);
+}
+
+
+
+
 // RECIBO DE PAQUETES
 t_handshake_query* recibir_handshake_query(int socket) {
     t_paquete* paquete = recibir_paquete(socket);
@@ -27,3 +77,4 @@ t_handshake_query* deserializar_handshake_query(t_buffer* buffer) {
 
     return handshake;
 }
+

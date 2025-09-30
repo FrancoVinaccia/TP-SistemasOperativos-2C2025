@@ -23,6 +23,7 @@ pthread_t hilo_server_worker;
 pthread_mutex_t mutex_qid;
 
 pthread_mutex_t mutex_cola_ready;
+pthread_mutex_t mutex_cola_exec;
 
 bool master_terminado = false;
 
@@ -201,6 +202,8 @@ void* procesar_conexion_query(void* void_args) {
                 pthread_mutex_unlock(&mutex_cola_ready);
 
                 log_info(LOGGER_MASTER, "HANDSHAKE_QUERY recibido: query='%s', prioridad=%d", handshake->query, handshake->prioridad);
+                log_info(LOGGER_MASTER, "## Se conecta un Query Control para ejecutar la Query <%s> con prioridad <%d> - Id asignado: <%d>. Nivel multiprocesamiento <%d>", handshake->query, handshake->prioridad, query_nueva->qid, list_size(lista_workers));
+
 
                 enviar_handshake(socket_cliente, HANDSHAKE_MASTER);
                 socket_query = socket_cliente;
@@ -242,18 +245,49 @@ void* procesar_conexion_worker(void* void_args) {
                 worker_nuevo->socket = socket_cliente;
                 pthread_mutex_init(&worker_nuevo->mutex_worker, NULL);
 
-                log_info(LOGGER_MASTER, "HANDSHAKE_WORKER recibido");
                 enviar_handshake(socket_cliente, HANDSHAKE_MASTER);
 
                 socket_worker = socket_cliente;
 
                 list_add(lista_workers, worker_nuevo);
-                
+
+                log_info(LOGGER_MASTER, "## Se conecta el Worker <%d> - Cantidad total de Workers: <%d>" , id, list_size(lista_workers));
+
                 break;
             default:
                 log_warning(LOGGER_MASTER, "Código de operación desconocido: %d", cod);
                 break;
+
+            case INST_END:
+                int id_query = recibir_id(socket_cliente);
+
+                t_worker* worker_del_query;
+                for(int i = 0; i<list_size(lista_workers); i++){
+                    worker_del_query = list_get(lista_workers, i);
+                    if (worker_del_query->qid_ejecutando == id_query){
+                        break;
+                    }
+                }
+
+                pthread_mutex_lock(&worker_del_query->mutex_worker);
+                worker_del_query->libre = true;
+                pthread_mutex_unlock(&worker_del_query->mutex_worker);
+
+                log_info(LOGGER_MASTER, "## Se terminó la Query <%d> en el Worker <%d>", id_query, worker_del_query->id);
+
+                t_query* query_finalizada;
+                for(int i = 0; i < list_size(cola_exec); i++){
+                    query_finalizada = list_get(cola_exec,i);
+                    if(query_finalizada->qid == id_query){
+                        break;
+                    }
+                }
+
+                query_finalizada->estado = EXIT;
+                
+                enviar_finalizacion_query(query_finalizada->socket, 1);
         }
+
 
     }
     return NULL;

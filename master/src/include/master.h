@@ -25,11 +25,11 @@ extern bool master_terminado;
 
 extern t_list* cola_ready;
 extern t_list* cola_exec;
-extern t_list* cola_exit; //tal vez no haga falta
 
 extern pthread_mutex_t mutex_qid;
 
 extern pthread_mutex_t mutex_cola_ready;
+extern pthread_mutex_t mutex_cola_exec;
 
 extern t_list* lista_workers;
 

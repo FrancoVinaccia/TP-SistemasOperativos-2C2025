@@ -15,8 +15,17 @@ t_query* obtener_query_por_algoritmo() {
 }
 
 t_query* obtener_proceso_fifo(){
-    t_query* query_obtenida;
-    //TODO:
+    pthread_mutex_lock(&mutex_cola_ready);
+
+    t_query* query_obtenida = list_remove(cola_ready,0);
+
+    if(list_size(cola_ready) == 0) {
+        pthread_mutex_unlock(&mutex_cola_ready);
+        return NULL;
+    }
+
+    pthread_mutex_unlock(&mutex_cola_ready);
+
     return query_obtenida;
 }
 
@@ -27,7 +36,17 @@ t_query* obtener_proceso_prioridades(){
 }
 
 void ejecutar_query(t_worker* worker,t_query* query){
-    //TODO:
+    
+    query->estado = EXEC;
+
+    pthread_mutex_lock(&mutex_cola_exec);
+    list_add(cola_exec, query);
+    pthread_mutex_unlock(&mutex_cola_exec);
+
+    worker->qid_ejecutando = query->qid;
+    worker->libre = false;
+
+    enviar_query_worker(worker->socket, query);
 }
 
 void intentar_mover_a_execute(){
