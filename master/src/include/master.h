@@ -65,5 +65,7 @@ int server_escuchar(char*, int);
 void* procesar_conexion_query(void*);
 void* procesar_conexion_worker(void*);
 uint32_t asignar_qid();
+void intentar_mover_a_execute();
+void terminar_master();
 
 #endif /* MASTER_H_ */

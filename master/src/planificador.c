@@ -1,0 +1,55 @@
+#include "include/gestor.h"
+
+bool verificar_colas() {
+    log_info(LOGGER_MASTER, "Hay %d procesos en cola_ready", list_size(cola_ready));
+    return list_size(cola_exec) == 0 && list_size(cola_ready) == 0;
+}
+
+t_query* obtener_query_por_algoritmo() {
+    if (strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {
+        return obtener_proceso_fifo();
+    } else if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
+        return obtener_proceso_prioridades();
+    }
+    return NULL;
+}
+
+t_query* obtener_proceso_fifo(){
+    t_query* query_obtenida;
+    //TODO:
+    return query_obtenida;
+}
+
+t_query* obtener_proceso_prioridades(){
+    t_query* query_obtenida;
+    //TODO:
+    return query_obtenida;
+}
+
+void ejecutar_query(t_worker* worker,t_query* query){
+    //TODO:
+}
+
+void intentar_mover_a_execute(){
+    for(int i = 0; i<list_size(lista_workers); i++){
+        t_worker* worker = list_get(lista_workers, i);
+        if (worker->libre){
+            pthread_mutex_lock(&worker->mutex_worker);
+
+            if(verificar_colas()) {
+            log_warning(LOGGER_MASTER, "No hay procesos en READY ni en EXECUTE"); 
+            log_warning(LOGGER_MASTER, "Se termina el programa");
+            pthread_mutex_unlock(&worker->mutex_worker);
+
+            terminar_master();
+            return;
+           }
+
+        t_query* query = obtener_query_por_algoritmo();
+
+        ejecutar_query(worker, query);
+
+        pthread_mutex_unlock(&worker->mutex_worker); //raro
+        }
+    }
+}
