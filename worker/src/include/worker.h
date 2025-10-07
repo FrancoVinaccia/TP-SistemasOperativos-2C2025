@@ -25,8 +25,6 @@ extern int id;
 typedef struct {
     uint32_t id;
     char* path;
-    char* file;
-    char* tag;
     int pc;
 } t_query; //Similar a PCB
 

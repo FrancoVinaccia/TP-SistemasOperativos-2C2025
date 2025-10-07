@@ -17,12 +17,12 @@ t_query* obtener_query_por_algoritmo() {
 t_query* obtener_proceso_fifo(){
     pthread_mutex_lock(&mutex_cola_ready);
 
-    t_query* query_obtenida = list_remove(cola_ready,0);
-
     if(list_size(cola_ready) == 0) {
         pthread_mutex_unlock(&mutex_cola_ready);
         return NULL;
     }
+    
+    t_query* query_obtenida = list_remove(cola_ready, 0);
 
     pthread_mutex_unlock(&mutex_cola_ready);
 
@@ -30,13 +30,11 @@ t_query* obtener_proceso_fifo(){
 }
 
 t_query* obtener_proceso_prioridades(){
-    t_query* query_obtenida;
     //TODO:
-    return query_obtenida;
+    return NULL;
 }
 
-void ejecutar_query(t_worker* worker,t_query* query){
-    
+void ejecutar_query(t_worker* worker, t_query* query){
     query->estado = EXEC;
 
     pthread_mutex_lock(&mutex_cola_exec);
@@ -52,17 +50,17 @@ void ejecutar_query(t_worker* worker,t_query* query){
 void intentar_mover_a_execute(){
     for(int i = 0; i<list_size(lista_workers); i++){
         t_worker* worker = list_get(lista_workers, i);
+        pthread_mutex_lock(&worker->mutex_worker);
         if (worker->libre){
-            pthread_mutex_lock(&worker->mutex_worker);
 
             if(verificar_colas()) {
-            log_warning(LOGGER_MASTER, "No hay procesos en READY ni en EXECUTE"); 
-            log_warning(LOGGER_MASTER, "Se termina el programa");
-            pthread_mutex_unlock(&worker->mutex_worker);
+                log_warning(LOGGER_MASTER, "No hay procesos en READY ni en EXECUTE"); 
+                log_warning(LOGGER_MASTER, "Se termina el programa");
+                pthread_mutex_unlock(&worker->mutex_worker);
 
-            terminar_master();
-            return;
-           }
+                terminar_master();
+                return;
+            }
 
         t_query* query = obtener_query_por_algoritmo();
 

@@ -15,8 +15,6 @@ extern char* IP_MASTER;
 
 extern int socket_server_query;
 extern int socket_server_worker;
-extern int socket_query;
-extern int socket_worker;
 
 extern pthread_t hilo_server_query;
 extern pthread_t hilo_server_worker;
@@ -31,7 +29,11 @@ extern pthread_mutex_t mutex_qid;
 extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_exec;
 
+extern t_list* lista_queries;
 extern t_list* lista_workers;
+
+extern pthread_mutex_t mutex_lista_queries;
+extern pthread_mutex_t mutex_lista_workers;
 
 typedef struct {
     char* query;

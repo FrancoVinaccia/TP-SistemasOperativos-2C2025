@@ -18,14 +18,14 @@ void enviar_query_worker(int socket, t_query* query) {
     memcpy(paquete->buffer->stream + desplazamiento, &query->qid, sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
 
-    memcpy(paquete->buffer->stream + desplazamiento, &query->pc, sizeof(int));
-    desplazamiento += sizeof(int);
-
     memcpy(paquete->buffer->stream + desplazamiento, &path_len, sizeof(uint32_t));
     desplazamiento += sizeof(uint32_t);
-
+    
     memcpy(paquete->buffer->stream + desplazamiento, query->path, path_len);
     desplazamiento += path_len;
+    
+    memcpy(paquete->buffer->stream + desplazamiento, &query->pc, sizeof(int));
+    desplazamiento += sizeof(int);
 
     if (enviar_paquete(paquete, socket) == -1) {
         log_error(LOGGER_MASTER, "Error al enviar el proceso al worker");

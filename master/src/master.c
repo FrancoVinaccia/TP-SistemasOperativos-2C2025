@@ -14,8 +14,6 @@ char* IP_MASTER;
 
 int socket_server_query;
 int socket_server_worker;
-int socket_query;
-int socket_worker;
 
 pthread_t hilo_server_query;
 pthread_t hilo_server_worker;
@@ -31,7 +29,11 @@ t_list* cola_ready;
 t_list* cola_exec;
 t_list* cola_exit;
 
- t_list* lista_workers;
+t_list* lista_queries;
+t_list* lista_workers;
+
+pthread_mutex_t mutex_lista_queries;
+pthread_mutex_t mutex_lista_workers;
 
 int main(int argc, char* argv[]) {
 
@@ -46,10 +48,10 @@ int main(int argc, char* argv[]) {
     iniciar_conexiones();
     iniciar_master();
 
+    getchar(); // Espera a que el usuario presione Enter para iniciar
     intentar_mover_a_execute();
 
     pthread_exit(NULL);
-
     return 0;
 }
 
@@ -75,10 +77,15 @@ void iniciar_master() {
     cola_exec = list_create();
     cola_exit = list_create();
 
+    lista_queries = list_create();
     lista_workers = list_create();
 
     pthread_mutex_init(&mutex_cola_ready, NULL);
+    pthread_mutex_init(&mutex_cola_exec, NULL);
     pthread_mutex_init(&mutex_qid, NULL);
+
+    pthread_mutex_init(&mutex_lista_queries, NULL);
+    pthread_mutex_init(&mutex_lista_workers, NULL);
 }
 
 void iniciar_conexiones() {
@@ -133,10 +140,8 @@ int server_escuchar(char *server_name, int server_socket) {
 
         void* funcion;
         if(server_socket == socket_server_query) {
-            socket_query = cliente_socket;
             funcion = procesar_conexion_query;
         } else if(server_socket == socket_server_worker) {
-            socket_worker = cliente_socket;
             funcion = procesar_conexion_worker;
         } else{
             log_error(LOGGER_MASTER, "SOCKET DESCONOCIDO");
@@ -190,7 +195,7 @@ void* procesar_conexion_query(void* void_args) {
                 t_query* query_nueva = malloc(sizeof(t_query));
                 query_nueva->estado = READY;
                 query_nueva->prioridad = handshake->prioridad;
-                query_nueva->path = handshake->query;
+                query_nueva->path = strdup(handshake->query);
                 query_nueva->qid = asignar_qid();
                 query_nueva->pc = 0;
                 query_nueva->socket = socket_cliente;
@@ -201,12 +206,13 @@ void* procesar_conexion_query(void* void_args) {
                 list_add(cola_ready, query_nueva);
                 pthread_mutex_unlock(&mutex_cola_ready);
 
-                log_info(LOGGER_MASTER, "HANDSHAKE_QUERY recibido: query='%s', prioridad=%d", handshake->query, handshake->prioridad);
-                log_info(LOGGER_MASTER, "## Se conecta un Query Control para ejecutar la Query <%s> con prioridad <%d> - Id asignado: <%d>. Nivel multiprocesamiento <%d>", handshake->query, handshake->prioridad, query_nueva->qid, list_size(lista_workers));
-
+                log_info(LOGGER_MASTER, GREEN "## Se conecta un Query Control para ejecutar la Query <%s> con prioridad <%d> - Id asignado: <%d>. Nivel multiprocesamiento <%d>", handshake->query, handshake->prioridad, query_nueva->qid, list_size(lista_workers));
 
                 enviar_handshake(socket_cliente, HANDSHAKE_MASTER);
-                socket_query = socket_cliente;
+
+                pthread_mutex_lock(&mutex_lista_queries);
+                list_add(lista_queries, query_nueva);
+                pthread_mutex_unlock(&mutex_lista_queries);
 
                 free(handshake->query);
                 free(handshake);
@@ -232,6 +238,7 @@ void* procesar_conexion_worker(void* void_args) {
         if (bytes_recibidos != sizeof(op_code)) {
             if(master_terminado) break;
             log_warning(LOGGER_MASTER, "CLIENTE DESCONECTADO");
+            // AL DESCONECTARSE UN WORKER SE DEBE VER SI ESTE TIENE ALGUNA QUERY EJECUTANDO Y SI LA HAY SE DEBE FINALIZAR
             break;
         }
 
@@ -247,11 +254,11 @@ void* procesar_conexion_worker(void* void_args) {
 
                 enviar_handshake(socket_cliente, HANDSHAKE_MASTER);
 
-                socket_worker = socket_cliente;
-
+                pthread_mutex_lock(&mutex_lista_workers);
                 list_add(lista_workers, worker_nuevo);
+                pthread_mutex_unlock(&mutex_lista_workers);
 
-                log_info(LOGGER_MASTER, "## Se conecta el Worker <%d> - Cantidad total de Workers: <%d>" , id, list_size(lista_workers));
+                log_info(LOGGER_MASTER, GREEN "## Se conecta el Worker <%d> - Cantidad total de Workers: <%d>" , id, list_size(lista_workers));
 
                 break;
             default:
@@ -262,12 +269,15 @@ void* procesar_conexion_worker(void* void_args) {
                 int id_query = recibir_id(socket_cliente);
 
                 t_worker* worker_del_query;
+                pthread_mutex_lock(&mutex_lista_workers);
                 for(int i = 0; i<list_size(lista_workers); i++){
-                    worker_del_query = list_get(lista_workers, i);
-                    if (worker_del_query->qid_ejecutando == id_query){
+                    t_worker* act = list_get(lista_workers, i);
+                    if (act->qid_ejecutando == id_query){
+                        worker_del_query = act;
                         break;
                     }
                 }
+                pthread_mutex_unlock(&mutex_lista_workers);
 
                 pthread_mutex_lock(&worker_del_query->mutex_worker);
                 worker_del_query->libre = true;
@@ -276,15 +286,18 @@ void* procesar_conexion_worker(void* void_args) {
                 log_info(LOGGER_MASTER, "## Se terminó la Query <%d> en el Worker <%d>", id_query, worker_del_query->id);
 
                 t_query* query_finalizada;
+                pthread_mutex_lock(&mutex_cola_exec);
                 for(int i = 0; i < list_size(cola_exec); i++){
-                    query_finalizada = list_get(cola_exec,i);
-                    if(query_finalizada->qid == id_query){
+                    t_query* act = list_get(cola_exec,i);
+                    if(act->qid == id_query){
+                        query_finalizada = act;
+                        list_remove(cola_exec,i);
                         break;
                     }
                 }
+                pthread_mutex_unlock(&mutex_cola_exec);
 
                 query_finalizada->estado = EXIT;
-                
                 enviar_finalizacion_query(query_finalizada->socket, 1);
         }
 

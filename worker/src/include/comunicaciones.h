@@ -1,6 +1,7 @@
 #ifndef COMUNICACIONES_H_
 #define COMUNICACIONES_H_
 
+void enviar_handshake_master(int);
 void enviar_file_tag_storage(char*, char*, op_code);
 void enviar_truncate(char*, char*, int);
 void enviar_tag(char*, char*, char*);

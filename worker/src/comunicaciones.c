@@ -1,6 +1,19 @@
 #include "include/gestor.h"
 
 // ENVIO DE PAQUETES
+void enviar_handshake_master(int socket) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(HANDSHAKE_WORKER);
+    paquete->buffer->size = sizeof(int);
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+
+    memcpy(paquete->buffer->stream, &id, sizeof(int));
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_WORKER, "Error al enviar HANDSHAKE_WORKER");
+    }
+    eliminar_paquete(paquete);
+}
+
 void enviar_file_tag_storage(char* file, char* tag, op_code codigo) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
     uint32_t tam_file = strlen(file) + 1;
@@ -120,22 +133,6 @@ t_query* deserializar_query(t_buffer* buffer) {
     query->path = malloc(tam_path);
     memcpy(query->path, stream + offset, tam_path);
     offset += tam_path;
-
-    uint32_t tam_file;
-    memcpy(&tam_file, stream + offset, sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-
-    query->file = malloc(tam_file);
-    memcpy(query->file, stream + offset, tam_file);
-    offset += tam_file;
-
-    uint32_t tam_tag;
-    memcpy(&tam_tag, stream + offset, sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-
-    query->tag = malloc(tam_tag);
-    memcpy(query->tag, stream + offset, tam_tag);
-    offset += tam_tag;
 
     memcpy(&query->pc, stream + offset, sizeof(int));
     offset += sizeof(int);

@@ -70,7 +70,7 @@ void iniciar_conexiones() {
         log_error(LOGGER_WORKER, "No se pudo conectar con el módulo Master");
         return;
     }
-    enviar_handshake(socket_master, HANDSHAKE_WORKER);
+    enviar_handshake_master(socket_master);
 
     // Conexion a Storage
     socket_storage = crear_conexion(IP_STORAGE, PUERTO_STORAGE);
@@ -118,7 +118,7 @@ void manejar_comu_master() {
 
                 ejecutar_ciclo_instruccion(query);
 
-                log_info(LOGGER_WORKER, "Se termino el ciclo del query: %s", query->file);
+                log_info(LOGGER_WORKER, "Se termino el ciclo del query: %d", query->id);
                 break;
             default:
                 log_warning(LOGGER_WORKER, "Código de operación desconocido: %d en server MASTER", cod);
