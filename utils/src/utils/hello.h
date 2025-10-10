@@ -58,6 +58,8 @@ typedef enum {
     INST_FLUSH,
     INST_DELETE,
     INST_END,
+    INTERRUPCION,
+    INT_QUERY
 } op_code;
 
 typedef struct {

@@ -98,14 +98,14 @@ void enviar_tag(char* file, char* tag, char* param1) {
     eliminar_paquete(paquete);
 }
 
-void enviar_fin_query(int socket, uint32_t id) {
-    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(FIN_QUERY);
+void enviar_query(uint32_t id, op_code codigo) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(codigo);
     paquete->buffer->size = sizeof(uint32_t);
     paquete->buffer->stream = malloc(paquete->buffer->size);
     memcpy(paquete->buffer->stream, &id, sizeof(uint32_t));
 
-    if (enviar_paquete(paquete, socket) == -1) {
-        log_error(LOGGER_WORKER, "Error al enviar FIN_QUERY a Master");
+    if (enviar_paquete(paquete, socket_master) == -1) {
+        log_error(LOGGER_WORKER, "Error al enviar la query a Master");
     }
     eliminar_paquete(paquete);
 }

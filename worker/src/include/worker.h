@@ -15,12 +15,15 @@ extern char* PATH_SCRIPTS;
 extern char* LOG_LEVEL;
 
 extern int socket_master;
-extern  int socket_storage;
+extern int socket_storage;
 
 extern pthread_t hilo_com_master;
 extern pthread_t hilo_com_storage;
 
+extern pthread_mutex_t mutex_interrupcion;
+
 extern int id;
+extern bool hay_interrupcion;
 
 typedef struct {
     uint32_t id;

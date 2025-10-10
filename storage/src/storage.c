@@ -180,7 +180,7 @@ void* procesar_conexion_worker(void* void_args) {
                 t_truncate* inst_truncate = recibir_truncate(socket_cliente);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TRUNCATE, 1);
                 break;
-            case INST_WRITE:
+            case INST_WRITE:   
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_WRITE, 1);
                 break;
             case INST_READ:
@@ -191,12 +191,14 @@ void* procesar_conexion_worker(void* void_args) {
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TAG, 1);
                 break;
             case INST_COMMIT:
+                t_file_tag* inst_commit = recibir_file_tag(socket_cliente);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_COMMIT, 1);
                 break;
             case INST_FLUSH:
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_FLUSH, 1);
                 break;
             case INST_DELETE:
+                t_file_tag* inst_delete = recibir_file_tag(socket_cliente);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_DELETE, 1);
                 break;
             default:

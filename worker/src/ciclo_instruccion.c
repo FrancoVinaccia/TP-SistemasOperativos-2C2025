@@ -1,13 +1,14 @@
 #include "include/gestor.h"
 
+bool fin_query = false;
+
 void ejecutar_ciclo_instruccion(t_query* query){
     while (1){
         t_instruccion* instruccion = query_interpreter(query);
         
         execute(query, instruccion);
 
-        // TODO: manejo de devolucion a master
-
+        if(check_interrupt(query->id)) break;
     }
 }
 
@@ -58,6 +59,19 @@ t_inst string_to_inst(char* nombre) {
     return ERR;
 }
 
+bool check_interrupt(uint32_t id) {
+    if(hay_interrupcion) {
+        hay_interrupcion = false;
+        enviar_query(id, INT_QUERY);
+        return true
+    } else if (fin_query) {
+        fin_query = false;
+        return true;
+    }
+
+    return false;
+}
+
 void execute(t_query* query, t_instruccion* inst) {
     t_inst cod = string_to_inst(inst->nombre);
     switch(cod) {
@@ -94,7 +108,8 @@ void execute(t_query* query, t_instruccion* inst) {
             loguear_y_sumar_pc(query, inst);
             break;
         case END:
-            enviar_fin_query(socket_master, query->id);
+            enviar_query(query->id, FIN_QUERY);
+            fin_query = true;
             loguear_y_sumar_pc(query, inst);
             break;
         case ERR:

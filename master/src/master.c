@@ -1,6 +1,6 @@
 #include "include/gestor.h"
 
-int contador_qids = 0;
+uint32_t contador_qids = 0;
 
 t_log* LOGGER_MASTER;
 t_config* CONFIG_MASTER;
@@ -237,7 +237,7 @@ void* procesar_conexion_worker(void* void_args) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             if(master_terminado) break;
-            log_warning(LOGGER_MASTER, "CLIENTE DESCONECTADO");
+            log_warning(LOGGER_MASTER, "WORKER DESCONECTADO");
             // AL DESCONECTARSE UN WORKER SE DEBE VER SI ESTE TIENE ALGUNA QUERY EJECUTANDO Y SI LA HAY SE DEBE FINALIZAR
             break;
         }
@@ -314,6 +314,35 @@ uint32_t asignar_qid() {
     pthread_mutex_unlock(&mutex_qid);
 
     return qid;
+}
+
+void se_murio_un_worker_xd(int socket_worker) {
+    t_worker* morido = buscar_worker_x_socket(socket_worker);
+    pthread_mutex_lock(&morido->mutex_worker);
+    if(!morido->libre) {
+        // Absolute cinema abz (Es declarativo el nombre)
+        // Fecha creacion = 9/10/2025
+        t_query* query_que_va_a_realizar_la_moricion_porque_se_desconecto_un_worker_que_dio_todo_de_si_en_la_batalla_por_los_recursos_del_sistema_pero_el_destino_en_forma_de_un_socket_cerrado_lo_abrazo_con_su_frio_timeout_y_ahora_su_proceso_padre_llora_desde_el_kernel_mientras_el_planificador_trata_de_entender_como_llegamos_a_esto_y_los_logs_registran_sus_ultimas_palabras_en_un_buffer_que_nunca_seria_flucheado_en_el_output_por_una_race_condition_demasiado_cruel_para_este_mundo_y_ahora_el_query_control_tiene_la_mision_de_notificar_a_los_demas_queries_para_que_sigan_su_rumbo_con_la_determinacion_de_quien_sabe_que_la_vida_de_un_thread_es_efimera_pero_su_stack_frame_perdurara_para_siempre_en_la_memoria_de_los_que_compilan_sin_warnings_xd = buscar_query_x_id(morido->qid_ejecutando);
+        enviar_finalizacion_query(query_que_va_a_realizar_la_moricion_porque_se_desconecto_un_worker_que_dio_todo_de_si_en_la_batalla_por_los_recursos_del_sistema_pero_el_destino_en_forma_de_un_socket_cerrado_lo_abrazo_con_su_frio_timeout_y_ahora_su_proceso_padre_llora_desde_el_kernel_mientras_el_planificador_trata_de_entender_como_llegamos_a_esto_y_los_logs_registran_sus_ultimas_palabras_en_un_buffer_que_nunca_seria_flucheado_en_el_output_por_una_race_condition_demasiado_cruel_para_este_mundo_y_ahora_el_query_control_tiene_la_mision_de_notificar_a_los_demas_queries_para_que_sigan_su_rumbo_con_la_determinacion_de_quien_sabe_que_la_vida_de_un_thread_es_efimera_pero_su_stack_frame_perdurara_para_siempre_en_la_memoria_de_los_que_compilan_sin_warnings_xd->socket, 0);
+        m_w(morido); // Matar worker (Este no es declarativo)
+    }
+}
+
+// Matar worker abreviado
+void m_w(t_worker* w1) { 
+    pthread_mutex_lock(&mutex_lista_workers);
+    for(int i=0; i < list_size(lista_workers); i++) {
+        t_worker* w2 = list_get(lista_workers, i);
+        if(w2->id == w1->id) {
+            list_remove(lista_workers, i);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_lista_workers);
+
+    pthread_mutex_destroy(&w1->mutex_worker);
+    close(w1->socket);
+    free(w1);
 }
 
 void terminar_master(){ 

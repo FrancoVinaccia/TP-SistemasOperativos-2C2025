@@ -4,6 +4,7 @@
 void ejecutar_ciclo_instruccion(t_query*);
 t_instruccion* query_interpreter(t_query*);
 t_inst string_to_inst(char*);
+bool check_interrupt(uint32_t);
 void execute(t_query*, t_instruccion*);
 void loguear_y_sumar_pc(t_query*, t_instruccion*);
 void liberar_instruccion(t_instruccion*);

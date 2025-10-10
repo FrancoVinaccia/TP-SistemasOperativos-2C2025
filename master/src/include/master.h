@@ -4,7 +4,7 @@
 extern t_log* LOGGER_MASTER;
 extern t_config* CONFIG_MASTER;
 
-extern int contador_qids;
+extern uint32_t contador_qids;
 
 extern char* PUERTO_ESCUCHA_WORKER;
 extern char* PUERTO_ESCUCHA_QUERY;
@@ -68,6 +68,7 @@ void* procesar_conexion_query(void*);
 void* procesar_conexion_worker(void*);
 uint32_t asignar_qid();
 void intentar_mover_a_execute();
+void m_w(t_worker*);
 void terminar_master();
 
 #endif /* MASTER_H_ */

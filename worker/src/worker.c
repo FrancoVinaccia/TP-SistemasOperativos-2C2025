@@ -19,7 +19,10 @@ int socket_storage;
 pthread_t hilo_com_master;
 pthread_t hilo_com_storage;
 
+pthread_mutex_t mutex_interrupcion;
+
 int id;
+bool hay_interrupcion;
 
 int main(int argc, char* argv[]) {
 
@@ -61,6 +64,7 @@ void inicializar_config(char* arg) {
 }
 
 void iniciar_worker() {
+    pthread_mutex_init(&mutex_interrupcion, NULL);
 }
 
 void iniciar_conexiones() {
@@ -119,6 +123,12 @@ void manejar_comu_master() {
                 ejecutar_ciclo_instruccion(query);
 
                 log_info(LOGGER_WORKER, "Se termino el ciclo del query: %d", query->id);
+                break;
+
+            case INTERRUPCION:
+                pthread_mutex_lock(&mutex_interrupcion);
+                hay_interrupcion = true;
+                pthread_mutex_unlock(&mutex_interrupcion);
                 break;
             default:
                 log_warning(LOGGER_WORKER, "Código de operación desconocido: %d en server MASTER", cod);

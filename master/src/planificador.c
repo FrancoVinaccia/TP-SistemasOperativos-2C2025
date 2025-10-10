@@ -48,7 +48,7 @@ void ejecutar_query(t_worker* worker, t_query* query){
 }
 
 void intentar_mover_a_execute(){
-    for(int i = 0; i<list_size(lista_workers); i++){
+    for(int i = 0; i < list_size(lista_workers); i++){
         t_worker* worker = list_get(lista_workers, i);
         pthread_mutex_lock(&worker->mutex_worker);
         if (worker->libre){
@@ -69,4 +69,27 @@ void intentar_mover_a_execute(){
         pthread_mutex_unlock(&worker->mutex_worker); //raro
         }
     }
+}
+
+t_worker* buscar_worker_x_socket(int socket) {
+    for(int i = 0; i < list_size(lista_workers); i++) {
+        t_worker* worker = list_get(lista_workers, i);
+        if(worker->socket == socket) {
+            return worker;
+        }
+    }
+    return NULL;
+}
+
+t_query* buscar_query_x_id(uint32_t id) {
+    pthread_mutex_lock(&mutex_lista_queries);
+    for(int i = 0; i < list_size(lista_queries); i++) {
+        t_query* query = list_get(lista_queries, i);
+        if(query->qid == id) {
+            pthread_mutex_unlock(&mutex_lista_queries);
+            return query;
+        }
+    }
+    pthread_mutex_unlock(&mutex_lista_queries);
+    return NULL;
 }
