@@ -171,12 +171,13 @@ void* procesar_conexion_worker(void* void_args) {
             case HANDSHAKE_WORKER:
                 log_info(LOGGER_STORAGE, "HANDSHAKE_WORKER recibido");
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, HANDSHAKE_STORAGE, TAM_BLOQUES);
-                socket_worker = socket_cliente;
                 break;
             case INST_CREATE:
+                t_file_tag* inst_create = recibir_file_tag(socket_cliente);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_CREATE, 1);
                 break;
             case INST_TRUNCATE:
+                t_truncate* inst_truncate = recibir_truncate(socket_cliente);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TRUNCATE, 1);
                 break;
             case INST_WRITE:
@@ -186,6 +187,7 @@ void* procesar_conexion_worker(void* void_args) {
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_READ, 1);
                 break;
             case INST_TAG:
+                t_tag* inst_tag = recibir_tag(socket_cliente);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TAG, 1);
                 break;
             case INST_COMMIT:
