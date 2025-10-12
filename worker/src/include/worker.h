@@ -21,6 +21,10 @@ extern pthread_t hilo_com_master;
 extern pthread_t hilo_com_storage;
 
 extern pthread_mutex_t mutex_interrupcion;
+extern pthread_mutex_t mutex_rta;
+
+extern sem_t sem_respuesta;
+extern int respuesta_memoria;
 
 extern int id;
 extern bool hay_interrupcion;
@@ -43,9 +47,21 @@ typedef struct {
     char* file;
     char* tag;
     time_t ultimo_acceso;   // Para algoritmo LRU
-    int uso;                // Para algoritmo CLOCK-M
-    int modificado;         // Para algoritmo CLOCK-M
-} t_pagina;
+    int bit_uso;                // Para algoritmo CLOCK-M
+    int bit_modificado;         // Para algoritmo CLOCK-M
+} t_frame;
+
+typedef struct {
+    char* file;
+    char* tag;
+    int ultima_pagina;
+    t_list* paginas; // Lista de t_entrada_tabla_pag
+} t_tabla_pagina;
+
+typedef struct {
+    int nro_pagina;
+    int nro_frame;
+} t_entrada_tabla_pag;
 
 typedef enum {
     CREATE,
@@ -67,5 +83,6 @@ void* manejar_comunicaciones_master();
 void* manejar_comunicaciones_storage();
 void manejar_comu_master();
 void manejar_comu_storage();
+void manejo_respuesta(int);
 
 #endif //WORKER_H_
