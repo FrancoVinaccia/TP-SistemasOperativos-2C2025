@@ -21,6 +21,8 @@ pthread_t hilo_server_worker;
 
 bool storage_terminado = false;
 
+t_list* lista_files;
+
 int main(int argc, char* argv[]) {
 
     if(strcmp(argv[1], "SUPER") == 0) {
@@ -84,6 +86,8 @@ void iniciar_storage() {
         log_info(LOGGER_STORAGE, "Iniciando Storage en modo normal...");
         // TODO
     }
+
+    lista_files = list_create();
 }
 
 void iniciar_conexiones() {
@@ -167,15 +171,24 @@ void* procesar_conexion_worker(void* void_args) {
             break;
         }
 
+        usleep(RETARDO_OPERACION * 1000);
+
         switch(cod) {
             case HANDSHAKE_WORKER:
                 log_info(LOGGER_STORAGE, "HANDSHAKE_WORKER recibido");
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, HANDSHAKE_STORAGE, TAM_BLOQUES);
                 break;
+                
             case INST_CREATE:
                 t_file_tag* inst_create = recibir_file_tag(socket_cliente);
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_CREATE, 1);
+                int resultado_create = create_file_tag(inst_create->file, inst_create->tag);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_CREATE, resultado_create);
+
+                free(inst_create->file);
+                free(inst_create->tag);
+                free(inst_create);
                 break;
+
             case INST_TRUNCATE:
                 t_truncate* inst_truncate = recibir_truncate(socket_cliente);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TRUNCATE, 1);
@@ -187,7 +200,7 @@ void* procesar_conexion_worker(void* void_args) {
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_READ, 1);
                 break;
             case INST_TAG:
-                t_tag* inst_tag = recibir_tag(socket_cliente);
+                t_inst_tag* inst_tag = recibir_tag(socket_cliente);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TAG, 1);
                 break;
             case INST_COMMIT:

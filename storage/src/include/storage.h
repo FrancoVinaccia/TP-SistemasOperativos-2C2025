@@ -21,6 +21,20 @@ extern pthread_t hilo_server_worker;
 
 extern bool storage_terminado;
 
+extern t_list* lista_files;
+
+typedef struct {
+    char* file;
+    t_list* tags;
+} t_file;
+
+typedef struct {
+    char* tag;
+    char* path_tag;
+    char* path_logical;
+    t_config* config;
+} t_tag;
+
 typedef struct {
     char* file;
     char* tag;
@@ -36,7 +50,7 @@ typedef struct {
     char* file;
     char* tag;
     char* new_tag;
-} t_tag;
+} t_inst_tag;
 
 void inicializar_config(char* arg);
 void iniciar_storage();

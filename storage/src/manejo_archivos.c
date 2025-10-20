@@ -102,6 +102,8 @@ void crear_archivos_bloques() {
         char buffer[TAM_BLOQUES];
         memset(buffer, 0, TAM_BLOQUES);
         fwrite(buffer, sizeof(char), TAM_BLOQUES, bloque);
+
+        actualizar_block_hash_index(i);
         
         fclose(bloque);
     }
@@ -165,9 +167,6 @@ void crear_initial_file() {
     // 5. Marcar el bloque 0 como ocupado en el bitmap
     marcar_bloque_en_bitmap(0, 1);
     
-    // 6. Actualizar el block_hash_index.config
-    actualizar_block_hash_index(0);
-    
     printf(GREEN "Initial file creado con tag BASE y bloque físico 0 asignado\n");
 }
 
@@ -223,5 +222,4 @@ void actualizar_block_hash_index(int bloque_fisico) {
 
     fclose(index_file);
 }
-
 

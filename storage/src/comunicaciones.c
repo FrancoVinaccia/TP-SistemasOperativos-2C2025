@@ -66,17 +66,17 @@ t_truncate* deserializar_truncate(t_buffer* buffer) {
     return truncate;
 }
 
-t_tag* recibir_tag(int socket) {
+t_inst_tag* recibir_tag(int socket) {
     t_paquete* paquete = recibir_paquete(socket);
-    t_tag* tag = deserializar_tag(paquete->buffer);
+    t_inst_tag* tag = deserializar_tag(paquete->buffer);
     eliminar_paquete(paquete);
     return tag;
 }
 
-t_tag* deserializar_tag(t_buffer* buffer) {
+t_inst_tag* deserializar_tag(t_buffer* buffer) {
     void* stream = buffer->stream;
     int offset = 0;
-    t_tag* tag = malloc(sizeof(t_tag));
+    t_inst_tag* tag = malloc(sizeof(t_inst_tag));
 
     uint32_t tam_file;
     memcpy(&tam_file, stream + offset, sizeof(uint32_t));
