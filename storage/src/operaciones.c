@@ -1,10 +1,10 @@
 #include "include/gestor.h"
 
 int create_file_tag(char* file, char* tag) {
-    char path_file[512];
+    char path_file[128];
     sprintf(path_file, "%s/files/%s", PUNTO_MONTAJE, file);
 
-    char path_tag[512];
+    char path_tag[256];
     sprintf(path_tag, "%s/%s", path_file, tag);
     
     mkdir(path_file, 0755);
@@ -36,7 +36,7 @@ int create_file_tag(char* file, char* tag) {
     }
 
     t_file* f = buscar_file(file);
-    if(f == null) {
+    if(f == NULL) {
         f = malloc(sizeof(t_file));
         f->file = strdup(file);
         f->tags = list_create();
@@ -53,14 +53,14 @@ int create_file_tag(char* file, char* tag) {
     return 1;
 }
 
-int truncate(char* file, char* tag, int tamanio_nuevo) {
+int truncate_op(char* file, char* tag, int tamanio_nuevo) {
     t_file* s_file = buscar_file(file);
     if(s_file == NULL) {
-        log_error(LOGGER_STORAGE, "No se encontro la el file %d", file);
+        log_error(LOGGER_STORAGE, "No se encontro la el file %s", file);
     }
     t_tag* s_tag = buscar_tag(s_file->tags, tag);
     if(s_tag == NULL) {
-        log_error(LOGGER_STORAGE, "No se encontro la el tag %d", tag);
+        log_error(LOGGER_STORAGE, "No se encontro la el tag %s", tag);
     }
 
     char* estado = config_get_string_value(s_tag->config, "ESTADO");
@@ -76,7 +76,6 @@ int truncate(char* file, char* tag, int tamanio_nuevo) {
     int bloques_nuevos = tamanio_nuevo / TAM_BLOQUES;
     
     // calcular la diferencia y ver si se agrandará el tamaño o se achicará 
-    int ultimo_bloque = (tamanio_actual / TAM_BLOQUES) - 1;
     if(tamanio_nuevo > tamanio_actual){
         log_info(LOGGER_STORAGE, "Truncate: Agrandando %s:%s a %d bytes", file, tag, tamanio_nuevo);
         int bloques_extra = bloques_nuevos - bloques_actuales;
@@ -130,7 +129,7 @@ void agregar_bloques(t_config* config, int bloques_extras) {
     bool esta_vacio = strlen(bloques_nuevos_str) == 1;
 
     for(int i=0; i < bloques_extras; i++) {
-        if(esta_vacio && i = 0) {
+        if(esta_vacio && i == 0) {
             // Agrega sin poner comas
             strcat(bloques_nuevos_str, "0");
         } else {
@@ -144,7 +143,7 @@ void agregar_bloques(t_config* config, int bloques_extras) {
     free(bloques_nuevos_str);
 }
 
-int achicar_file_tag(t_tag* tag int bloques_nuevos, int bloques_actuales, int tamanio_nuevo) {
+int achicar_file_tag(t_tag* tag, int bloques_nuevos, int bloques_actuales, int tamanio_nuevo) {
     char* bloques_str_con_corchetes = config_get_string_value(tag->config, "BLOCKS");
     char* bloques_str_sin_corchetes = string_substring(bloques_str_con_corchetes, 1, strlen(bloques_str_con_corchetes) - 2);
 
@@ -179,7 +178,7 @@ int achicar_file_tag(t_tag* tag int bloques_nuevos, int bloques_actuales, int ta
 
         // st_nlink == 1 significa que el único "link" es el archivo mismo en physical_blocks
         // Por lo tanto, el hard link que borramos era el último que apuntaba a él.
-        if (st.st_nlink == 1) {
+        if (st.st_nlink == 1 && nro_bloque_fisico != 0) {
             log_info(LOGGER_STORAGE, "Bitmap: Liberando bloque fisico %d", nro_bloque_fisico);
             marcar_bloque_en_bitmap(nro_bloque_fisico, 0); // 0 = LIBRE
         }
@@ -210,11 +209,174 @@ void eliminar_bloques(t_config* config, char** bloques_str_array, int bloques_nu
         }
     }
     string_append(&bloques_nuevos_str, "]");
-    config_set_value(tag->config, "BLOCKS", bloques_nuevos_str);
+    config_set_value(config, "BLOCKS", bloques_nuevos_str);
 
     free(bloques_nuevos_str);
 }
 
+// int write() {
+
+// }
+
+// int read() {
+
+// }
+
+int tag(char* file, char* tag, char* tag_destino) {
+    t_file* s_file = buscar_file(file);
+    if(s_file == NULL) {
+        log_error(LOGGER_STORAGE, "No se encontro la el file %s", file);
+        return 0;
+    }
+    t_tag* s_tag = buscar_tag(s_file->tags, tag);
+    if(s_tag == NULL) {
+        log_error(LOGGER_STORAGE, "No se encontro la el tag %s", tag);
+        return 0;
+    }
+
+    if (buscar_tag(s_file->tags, tag_destino) != NULL) {
+        log_error(LOGGER_STORAGE, "TAG: El tag destino %s:%s ya existe", file, tag_destino);
+        return 0;
+    }
+
+    char path_tag_destino[512];
+    sprintf(path_tag_destino, "%s/files/%s/%s", PUNTO_MONTAJE, file, tag_destino);
+    if (mkdir(path_tag_destino, 0755) == -1) {
+        log_error(LOGGER_STORAGE, "TAG: Error al crear directorio %s", path_tag_destino);
+        return 0;
+    }
+
+    char path_logical_destino[512];
+    sprintf(path_logical_destino, "%s/logical_blocks", path_tag_destino);
+    if (mkdir(path_logical_destino, 0755) == -1) {
+        log_error(LOGGER_STORAGE, "TAG: Error al crear directorio %s", path_logical_destino);
+        return 0;
+    }
+
+    char path_meta_origen[512];
+    sprintf(path_meta_origen, "%s/metadata.config", s_tag->path_tag);
+    
+    char path_meta_destino[512];
+    sprintf(path_meta_destino, "%s/metadata.config", path_tag_destino);
+
+    char command[1024];
+    sprintf(command, "cp %s %s", path_meta_origen, path_meta_destino);
+    system(command);
+
+    char* bloques_str_con_corchetes = config_get_string_value(s_tag->config, "BLOCKS"); // "[2,3,4]"
+    char* bloques_str_sin_corchetes = string_substring(bloques_str_con_corchetes, 1, strlen(bloques_str_con_corchetes) - 2); // "2,3,4"
+    char** bloques_str_array = string_split(bloques_str_sin_corchetes, ","); // ["2", "3", "4"]
+
+    int i = 0;
+    while(bloques_str_array[i] != NULL) {
+        int nro_bloque_fisico = atoi(bloques_str_array[i]);
+        
+        char path_bloque_fisico[512];
+        sprintf(path_bloque_fisico, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque_fisico);
+        
+        char path_nuevo_link[512];
+        sprintf(path_nuevo_link, "%s/%06d.dat", path_logical_destino, i);
+
+        if (link(path_bloque_fisico, path_nuevo_link) == -1) {
+            log_error(LOGGER_STORAGE, "TAG: Error al recrear hard link para bloque %d", i);
+        }
+        i++;
+    }
+
+    t_config* config_destino = iniciar_config(path_meta_destino, "METADATA");
+    config_set_value(config_destino, "ESTADO", "WORK_IN_PROGRESS");
+    config_save(config_destino);
+
+    t_tag* t_destino = malloc(sizeof(t_tag));
+    t_destino->tag = strdup(tag_destino);
+    t_destino->path_tag = strdup(path_tag_destino);
+    t_destino->path_logical = strdup(path_logical_destino);
+    t_destino->config = config_destino;
+    
+    list_add(s_file->tags, t_destino);
+
+    log_info(LOGGER_STORAGE, "TAG: Se creó %s:%s a partir de %s:%s", file, tag_destino, file, tag);
+
+    free(bloques_str_sin_corchetes);
+    string_array_destroy(bloques_str_array);
+
+    return 1;
+}
+
+int commit(char* file, char* tag) {
+    t_file* s_file = buscar_file(file);
+    if (s_file == NULL) {
+        log_error(LOGGER_STORAGE, "COMMIT: No se encontró el file %s", file);
+        return 0;
+    }
+
+    t_tag* s_tag = buscar_tag(s_file->tags, tag);
+    if (s_tag == NULL) {
+        log_error(LOGGER_STORAGE, "COMMIT: No se encontró el tag %s:%s", file, tag);
+        return 0;
+    }
+
+    // Te fijas si no esta commited, si lo esta retutn 1
+
+    // Obtenes la lista de bloques logicos y a que fisico apuntan
+
+    // Por cada bloque logico haces lo siguiente:
+    //  - Lee el contenido del bloque fisico
+    //  - Calcula el hash de dicho contenido
+    //  - Busca en el config de hash si existe algun bloque con ese hash
+    //      - Si existe:
+    //        - Obtiene el numero de bloque fisico asociado a ese hash
+    //        - Cambia el hard link del bloque logico para que apunte a ese bloque fisico
+    //        - Marca como libre el bloque fisico que estaba apuntando antes 
+    //      - Si no existe:
+    //        - Crea una nueva entrada en el config de hash con el hash del contenido y el numero de bloque fisico actual
+    //        - No haces nada con el bloque fisico actual
+
+    return 1;
+}
+
+
+
+int delete(char* file, char* tag) {
+    t_file* s_file = buscar_file(file);
+    if (s_file == NULL) {
+        log_error(LOGGER_STORAGE, "DELETE: No se encontró el file %s", file);
+        return 0;
+    }
+
+    t_tag* s_tag = buscar_tag(s_file->tags, tag);
+    if (s_tag == NULL) {
+        log_error(LOGGER_STORAGE, "DELETE: No se encontró el tag %s:%s", file, tag);
+        return 0;
+    }
+
+    if(strcmp(file, "initial_file") == 0 && strcmp(tag, "BASE") == 0) {
+        log_error(LOGGER_STORAGE, "DELETE: No se puede eliminar initial_file:BASE");
+        return 0;
+    }
+    
+    int tamanio = config_get_int_value(s_tag->config, "TAMAÑO");
+    int bloques = tamanio / TAM_BLOQUES;
+    achicar_file_tag(s_tag, 0, bloques, 0);
+
+    char path_meta[512];
+    sprintf(path_meta, "%s/metadata.config", s_tag->path_tag);
+    
+    if (remove(path_meta) == -1) { // Borra metadata.config
+        log_warning(LOGGER_STORAGE, "DELETE: No se pudo borrar %s", path_meta);
+    }
+    
+    if (rmdir(s_tag->path_logical) == -1) { // Borra logical_blocks/
+        log_warning(LOGGER_STORAGE, "DELETE: No se pudo borrar %s", s_tag->path_logical);
+    }
+
+    if (rmdir(s_tag->path_tag) == -1) { // Borra .../FILE/TAG/
+        log_warning(LOGGER_STORAGE, "DELETE: No se pudo borrar %s", s_tag->path_tag);
+    }
+
+    liberar_tag(s_file, s_tag);
+    return 1;
+} 
 
 t_file* buscar_file(char* file) {
     for(int i=0; i < list_size(lista_files); i++) {
@@ -236,3 +398,37 @@ t_tag* buscar_tag(t_list* tags, char* tag) {
     return NULL;
 }
 
+void liberar_tag(t_file* file, t_tag* tag) {
+    // TODO: ELIMINAR LISTA TAGS DE FILE
+    free(tag->tag);
+    free(tag->path_tag);
+    free(tag->path_logical);
+    config_destroy(tag->config);
+    free(tag);
+}
+
+
+/*
+rojo escribio hola en el bloque 4
+azul escribio hola en el bloque 9
+
+azul escribio mundo en el bloque 5
+
+rojo commit
+busca en el hash config el hash de hola
+no lo encontro, crea el hash, lo guarda y no hace nada con el bloque
+
+azul commit
+buscar en el hash config el hash de hola
+encontro que en el bloque 4 esta hola
+azul cambia hacia donde apunta su bloque logico 0 (antes apuntaba al 9) para que apunte al 4 Y marca como libre el bloque 9
+
+busca en el hsah config el hash mundo
+no lo encontro, crea el hash, lo guarda y no hace nada con el bloque
+
+metadata de rojo
+BLOCK=[4]
+
+metadata de azul
+BLOCK=[4,5]
+*/

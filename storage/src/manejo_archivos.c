@@ -110,9 +110,7 @@ void crear_archivos_bloques() {
 void crear_initial_file() {
     // 1. Crear el directorio para el archivo initial_file
     char file_dir[256];
-    strcpy(file_dir, PUNTO_MONTAJE);
-    strcat(file_dir, "/files/initial_file");
-    
+    sprintf(file_dir, "%s/files/initial_file", PUNTO_MONTAJE);
     if (mkdir(file_dir, 0755) == -1) {
         perror("Error al crear directorio initial_file");
         exit(EXIT_FAILURE);
@@ -120,11 +118,16 @@ void crear_initial_file() {
     
     // 2. Crear el tag BASE
     char tag_dir[256];
-    strcpy(tag_dir, file_dir);
-    strcat(tag_dir, "/BASE");
-    
+    sprintf(tag_dir, "%s/BASE", file_dir);
     if (mkdir(tag_dir, 0755) == -1) {
         perror("Error al crear directorio BASE");
+        exit(EXIT_FAILURE);
+    }
+
+    char tag_logical[256];
+    sprintf(tag_logical, "%s/logical_blocks", tag_dir);
+    if (mkdir(tag_logical, 0755) == -1) {
+        perror("Error al crear directorio logical_blocks");
         exit(EXIT_FAILURE);
     }
     
@@ -146,8 +149,7 @@ void crear_initial_file() {
     
     // 4. Llenar el bloque físico 0 con el carácter '0'
     char block_path[256];
-    strcpy(block_path, PUNTO_MONTAJE);
-    strcat(block_path, "/physical_blocks/block0000.dat");
+    sprintf(block_path, "%s/physical_blocks/block0000.dat", PUNTO_MONTAJE);
     
     FILE* bloque = fopen(block_path, "rb+");
     if (bloque == NULL) {
@@ -164,6 +166,16 @@ void crear_initial_file() {
     
     // 5. Marcar el bloque 0 como ocupado en el bitmap
     marcar_bloque_en_bitmap(0, 1);
+    actualizar_block_hash_index(buffer, 0);
+
+    // 6. Haces el hard_link del bloque logico 0 al fisico 0
+    char path_logical_0[512];
+    sprintf(path_logical_0, "%s/%06d.dat", tag_logical, 0);
+
+    if(link(block_path, path_logical_0) == -1) {
+        perror("Error al crear el link al bloque fisico 0");
+        exit(EXIT_FAILURE);
+    }
     
     printf(GREEN "Initial file creado con tag BASE y bloque físico 0 asignado\n");
 }
@@ -201,7 +213,8 @@ void marcar_bloque_en_bitmap(int numero_bloque, int ocupado) {
     fclose(bitmap);
 }
 
-void actualizar_block_hash_index(int bloque_fisico) {
+// FIXME
+void actualizar_block_hash_index(char* contenido, int bloque_fisico) {
     char path[256];
     strcpy(path, PUNTO_MONTAJE);
     strcat(path, "/block_hash_index.config");
@@ -214,7 +227,8 @@ void actualizar_block_hash_index(int bloque_fisico) {
     
     char bloque[32];
     snprintf(bloque, sizeof(bloque), "block%04d", bloque_fisico);
-    char* hash = crypto_md5(bloque, strlen(bloque));
+
+    char* hash = crypto_md5(contenido, strlen(contenido));
 
     fprintf(index_file, "%s=%s\n", hash, bloque);
 

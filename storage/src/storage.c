@@ -191,7 +191,7 @@ void* procesar_conexion_worker(void* void_args) {
 
             case INST_TRUNCATE:
                 t_truncate* inst_truncate = recibir_truncate(socket_cliente);
-                int resultado_truncate = truncate(inst_truncate->file, inst_truncate->tag, inst_truncate->tamanio_nuevo);
+                int resultado_truncate = truncate_op(inst_truncate->file, inst_truncate->tag, inst_truncate->tamanio);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TRUNCATE, resultado_truncate);
 
                 free(inst_truncate->file);
@@ -206,7 +206,13 @@ void* procesar_conexion_worker(void* void_args) {
                 break;
             case INST_TAG:
                 t_inst_tag* inst_tag = recibir_tag(socket_cliente);
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TAG, 1);
+                int resultado_tag = tag(inst_tag->file, inst_tag->tag, inst_tag->new_tag);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TAG, resultado_tag);
+
+                free(inst_tag->file);
+                free(inst_tag->tag);
+                free(inst_tag->new_tag);
+                free(inst_tag);
                 break;
             case INST_COMMIT:
                 t_file_tag* inst_commit = recibir_file_tag(socket_cliente);
