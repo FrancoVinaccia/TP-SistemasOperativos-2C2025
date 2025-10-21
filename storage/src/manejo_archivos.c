@@ -102,8 +102,6 @@ void crear_archivos_bloques() {
         char buffer[TAM_BLOQUES];
         memset(buffer, 0, TAM_BLOQUES);
         fwrite(buffer, sizeof(char), TAM_BLOQUES, bloque);
-
-        actualizar_block_hash_index(i);
         
         fclose(bloque);
     }

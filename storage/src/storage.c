@@ -191,7 +191,12 @@ void* procesar_conexion_worker(void* void_args) {
 
             case INST_TRUNCATE:
                 t_truncate* inst_truncate = recibir_truncate(socket_cliente);
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TRUNCATE, 1);
+                int resultado_truncate = truncate(inst_truncate->file, inst_truncate->tag, inst_truncate->tamanio_nuevo);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TRUNCATE, resultado_truncate);
+
+                free(inst_truncate->file);
+                free(inst_truncate->tag);
+                free(inst_truncate);
                 break;
             case INST_WRITE:   
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_WRITE, 1);
