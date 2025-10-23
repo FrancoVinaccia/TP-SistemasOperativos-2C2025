@@ -43,7 +43,7 @@ void enviar_finalizacion_query(int socket, int estado) {
     memcpy(paquete->buffer->stream, &estado, sizeof(int));
 
     if (enviar_paquete(paquete, socket) == -1) {
-        log_error(LOGGER_MASTER, "Error al enviar finalización de query al worker");
+        log_error(LOGGER_MASTER, "Error al enviar finalización de query al qc");
     }
 
     eliminar_paquete(paquete);

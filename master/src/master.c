@@ -27,7 +27,6 @@ bool master_terminado = false;
 
 t_list* cola_ready;
 t_list* cola_exec;
-t_list* cola_exit;
 
 t_list* lista_queries;
 t_list* lista_workers;
@@ -75,7 +74,6 @@ void inicializar_config(char* arg) {
 void iniciar_master() {
     cola_ready = list_create();
     cola_exec = list_create();
-    cola_exit = list_create();
 
     lista_queries = list_create();
     lista_workers = list_create();
@@ -239,6 +237,39 @@ void* procesar_conexion_worker(void* void_args) {
             if(master_terminado) break;
             log_warning(LOGGER_MASTER, "WORKER DESCONECTADO");
             // AL DESCONECTARSE UN WORKER SE DEBE VER SI ESTE TIENE ALGUNA QUERY EJECUTANDO Y SI LA HAY SE DEBE FINALIZAR
+
+            //TODO: REVISAR SEMAFOROS :P
+            t_worker* worker_desconectado = NULL;
+            pthread_mutex_lock(&mutex_lista_workers);
+            for(int i = 0; i<list_size(lista_workers); i++){
+                t_worker* act = list_get(lista_workers, i);
+                if (act->socket == socket_cliente){
+                    worker_desconectado = act; //identifico el worker desconectado
+                    list_remove(lista_workers, i); // lo elimino de la lista de workers
+                    log_info(LOGGER_MASTER,"## Se desconecta el Worker <%d> - Se finaliza la Query <%d> - Cantidad total de Workers: <%d>", worker_desconectado->id, worker_desconectado->qid_ejecutando, list_size(lista_workers));
+                    break;
+                }
+            }
+            pthread_mutex_unlock(&mutex_lista_workers);
+
+            pthread_mutex_lock(&mutex_cola_exec);
+            if(!worker_desconectado->libre){ // si tiene query ejecutando la finalizo y aviso a qc
+                for (int i = 0; i<list_size(cola_exec); i++){
+                    t_query* act = list_get(cola_exec,i);
+                    if(worker_desconectado->qid_ejecutando == act->qid){
+                        list_remove(cola_exec,i);
+                        pthread_mutex_lock(&act->mutex_query);
+                        act->estado = EXIT;
+                        pthread_mutex_unlock(&act->mutex_query);
+                        enviar_finalizacion_query(act->socket, 0);
+                        log_info(LOGGER_MASTER,"## Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>", act->qid, act->prioridad, list_size(lista_queries));
+                    }
+                }
+            }
+            pthread_mutex_unlock(&mutex_cola_exec);
+            
+            // es necesario llamar a esta funcion??? yo creo q si
+            intentar_mover_a_execute();
             break;
         }
 
@@ -259,13 +290,9 @@ void* procesar_conexion_worker(void* void_args) {
                 pthread_mutex_unlock(&mutex_lista_workers);
 
                 log_info(LOGGER_MASTER, GREEN "## Se conecta el Worker <%d> - Cantidad total de Workers: <%d>" , id, list_size(lista_workers));
-
-                break;
-            default:
-                log_warning(LOGGER_MASTER, "Código de operación desconocido: %d", cod);
                 break;
 
-            case INST_END:
+            case FIN_QUERY:
                 int id_query = recibir_id(socket_cliente);
 
                 t_worker* worker_del_query;
@@ -299,6 +326,17 @@ void* procesar_conexion_worker(void* void_args) {
 
                 query_finalizada->estado = EXIT;
                 enviar_finalizacion_query(query_finalizada->socket, 1);
+                break;
+
+            case LECTURA: //para cuando hagan el worker el read mem que lo mandan aca
+                //char* lectura = recibir_lectura();
+                //enviar_lectura_qc(lectura);
+                // algo asi seria lo que hace cuando se recibe la lectura
+                break;
+
+            default:
+                log_warning(LOGGER_MASTER, "Código de operación desconocido: %d", cod);
+                break;
         }
 
 
