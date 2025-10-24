@@ -329,9 +329,36 @@ void* procesar_conexion_worker(void* void_args) {
                 break;
 
             case LECTURA: //para cuando hagan el worker el read mem que lo mandan aca
-                //char* lectura = recibir_lectura();
-                //enviar_lectura_qc(lectura);
-                // algo asi seria lo que hace cuando se recibe la lectura
+                t_lectura* lectura = recibir_lectura(socket_cliente);
+                t_worker* worker = NULL;
+
+                //identifico el worker que lo hizo para el log
+                pthread_mutex_lock(&mutex_lista_workers);
+                for(int i = 0; i<list_size(lista_workers); i++){
+                    t_worker* act = list_get(lista_workers, i);
+                    if (act->socket == socket_cliente){
+                        worker = act;
+                    break;
+                    }
+                }
+                pthread_mutex_unlock(&mutex_lista_workers);
+
+                log_info(LOGGER_MASTER, "## Se envía un mensaje de lectura de la Query <%d> en el Worker <%d> al Query Control", lectura->qid, worker->id);
+
+                //identifico la query de la lectura para el socket
+                t_query* query = NULL;
+                pthread_mutex_lock(&mutex_lista_queries);
+                for(int i = 0; i<list_size(lista_queries); i++){
+                    t_query* act = list_get(lista_queries, i);
+                    if (act->qid == lectura->qid){
+                        query = act; 
+                    break;
+                    }
+                }
+                pthread_mutex_unlock(&mutex_lista_queries);
+
+                enviar_lectura_qc(query->socket, lectura);
+                destruir_lectura(lectura);
                 break;
 
             default:
@@ -381,6 +408,14 @@ void m_w(t_worker* w1) {
     pthread_mutex_destroy(&w1->mutex_worker);
     close(w1->socket);
     free(w1);
+}
+
+void destruir_lectura(t_lectura* lec) {
+    if (!lec) return;
+    free(lec->file);
+    free(lec->tag);
+    free(lec->contenido);
+    free(lec);
 }
 
 void terminar_master(){ 

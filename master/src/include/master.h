@@ -58,6 +58,13 @@ typedef struct {
     pthread_mutex_t mutex_query;
 } t_query;
 
+typedef struct {
+    char* contenido;
+	uint32_t qid;
+    char* file;
+    char* tag;
+} t_lectura;
+
 void inicializar_config(char*);
 void iniciar_master();
 void iniciar_conexiones();
@@ -69,6 +76,7 @@ void* procesar_conexion_worker(void*);
 uint32_t asignar_qid();
 void intentar_mover_a_execute();
 void m_w(t_worker*);
+void destruir_lectura(t_lectura*);
 void terminar_master();
 
 #endif /* MASTER_H_ */
