@@ -13,7 +13,7 @@ void iniciar_memoria();
 void read_mem(char*, char*, int, int);
 void write_mem(char*, char*, int, char*);
 t_tabla_pagina* buscar_tabla_paginas(char*, char*);
-void remplazo_paginas(char*, char*, int);
+t_tabla_pagina* remplazo_paginas(char*, char*, int);
 int asignar_frame_remplazo(t_tabla_pagina*);
 int asignar_frame_libre(t_tabla_pagina*);
 int obtener_indice_lru();
