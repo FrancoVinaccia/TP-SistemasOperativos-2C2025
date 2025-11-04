@@ -31,7 +31,7 @@ void iniciar_memoria() {
     log_info(LOGGER_WORKER, "Memoria iniciada con %d bytes y %d frames de %d bytes cada uno", TAM_MEMORIA, cant_frames, TAM_BLOQUE);
 }
 
-void read_mem(char* file, char* tag, int base, int size) {
+int read_mem(char* file, char* tag, int base, int size) {
     char* buffer_resultado = malloc(size + 1);
     memset(buffer_resultado, 0, size + 1);
     int bytes_leidos = 0;
@@ -48,8 +48,7 @@ void read_mem(char* file, char* tag, int base, int size) {
         if (nro_frame == -1) {
             log_error(LOGGER_WORKER, "Error fatal al traducir dirección para READ. Abortando.");
             free(buffer_resultado);
-            // TODO: Notificar al ciclo de instrucción que la query debe finalizar
-            return; 
+            return 0; 
         }
 
         // 2. Simular Retardo de Acceso a Memoria
@@ -81,12 +80,13 @@ void read_mem(char* file, char* tag, int base, int size) {
     }
 
     // 6. Enviar resultado al Master (según consigna)
-    enviar_lectura_master(query_ejecutandose, buffer_resultado, size);
+    enviar_lectura_master(query_ejecutandose, file, tag, buffer_resultado);
     log_info(LOGGER_WORKER, "READ completado para %s:%s. Enviando %d bytes a Master.", file, tag, size);
     free(buffer_resultado);
+    return 1;
 }
 
-void write_mem(char* file, char* tag, int base, char* contenido) {
+int write_mem(char* file, char* tag, int base, char* contenido) {
     int size_contenido = strlen(contenido);
     int bytes_escritos = 0;
 
@@ -101,8 +101,7 @@ void write_mem(char* file, char* tag, int base, char* contenido) {
         int nro_frame = traducir_direccion(file, tag, nro_pagina_actual);
         if (nro_frame == -1) {
             log_error(LOGGER_WORKER, "Error fatal al traducir dirección para WRITE. Abortando.");
-            // TODO: Notificar al ciclo de instrucción que la query debe finalizar
-            return;
+            return -1;
         }
 
         // 2. Simular Retardo de Acceso a Memoria
@@ -133,17 +132,18 @@ void write_mem(char* file, char* tag, int base, char* contenido) {
         
         bytes_escritos += bytes_a_escribir_ahora;
     }
-     log_info(LOGGER_WORKER, "WRITE completado para %s:%s.", file, tag);
+    log_info(LOGGER_WORKER, "WRITE completado para %s:%s.", file, tag);
+    return 1;
 }
 
 
-void flush(char* file, char* tag) {
+int flush(char* file, char* tag) {
     log_info(LOGGER_WORKER, "Iniciando FLUSH para <%s:%s>", file, tag);
     t_tabla_pagina* tabla = buscar_tabla_paginas(file, tag);
 
     if (tabla == NULL) {
         log_warning(LOGGER_WORKER, "FLUSH: No se encontraron páginas en memoria para <%s:%s>. Nada que persistir.", file, tag);
-        return;
+        return 0;
     }
 
     int paginas_persistidas = 0;
@@ -161,6 +161,7 @@ void flush(char* file, char* tag) {
     }
 
     log_info(LOGGER_WORKER, "FLUSH completado para <%s:%s>. Se persistieron %d páginas.", file, tag, paginas_persistidas);
+    return paginas_persistidas;
 }
 
 
@@ -234,8 +235,8 @@ int manejar_page_fault(t_tabla_pagina* tabla, int nro_pagina) {
     void* direccion_fisica_frame = memoria_interna + (nro_frame_asignado * TAM_BLOQUE);
     
     sem_wait(&sem_respuesta);
-    memcpy(direccion_fisica_frame, respuesta_lectura, TAM_BLOQUE);
-    free(respuesta_lectura);
+    memcpy(direccion_fisica_frame, respuesta_contenido, TAM_BLOQUE);
+    free(respuesta_contenido);
 
 
     // 4. Crear y agregar la nueva entrada a la tabla de páginas

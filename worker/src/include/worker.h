@@ -22,10 +22,12 @@ extern pthread_t hilo_com_storage;
 
 extern pthread_mutex_t mutex_interrupcion;
 extern pthread_mutex_t mutex_rta;
+extern pthread_mutex_t mutex_persistencia;
 
 extern sem_t sem_respuesta;
 extern int respuesta_memoria;
-extern char* respuesta_lectura;
+extern char* respuesta_contenido;
+extern int paginas_a_persistir; 
 
 extern int id;
 extern bool hay_interrupcion;

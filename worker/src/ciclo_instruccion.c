@@ -91,13 +91,23 @@ void execute(t_query* query, t_instruccion* inst) {
             liberar_instruccion(inst);
             break;
         case WRITE:
-            write_mem(inst->file, inst->tag, atoi(inst->param1), inst->param2);
-            loguear_y_sumar_pc(query, inst);
+            int rdo_write = write_mem(inst->file, inst->tag, atoi(inst->param1), inst->param2);
+            if(rdo_write == 0) {
+                fin_query = true;
+                enviar_query(query->id, ERROR_QUERY);
+            } else {
+                loguear_y_sumar_pc(query, inst);
+            }
             liberar_instruccion(inst);
             break;
         case READ:
-            read_mem(inst->file, inst->tag, atoi(inst->param1), atoi(inst->param2));
-            loguear_y_sumar_pc(query, inst);
+            int rdo_read = read_mem(inst->file, inst->tag, atoi(inst->param1), atoi(inst->param2));
+            if(rdo_read == 0) {
+                fin_query = true;
+                enviar_query(query->id, ERROR_QUERY);
+            } else {
+                loguear_y_sumar_pc(query, inst);
+            }
             liberar_instruccion(inst);
             break;
         case TAG:
@@ -115,8 +125,13 @@ void execute(t_query* query, t_instruccion* inst) {
             liberar_instruccion(inst);
             break;
         case FLUSH:
-            flush(inst->file, inst->tag);
-            loguear_y_sumar_pc(query, inst);
+            pthread_mutex_lock(&mutex_persistencia);
+            int paginas_persistidas = flush(inst->file, inst->tag);
+            paginas_a_persistir = paginas_persistidas;
+            pthread_mutex_unlock(&mutex_persistencia);
+            sem_wait(&sem_respuesta);
+
+            manejar_fin_inst(query, inst);
             liberar_instruccion(inst);
             break;
         case DELETE:
@@ -134,6 +149,8 @@ void execute(t_query* query, t_instruccion* inst) {
             break;
         case ERR:
             log_error(LOGGER_WORKER, "Instrucción desconocida: %s", inst->nombre);
+            enviar_query(query->id, ERROR_QUERY);
+            fin_query = true;
             liberar_instruccion(inst);
             break;
     }
@@ -149,7 +166,8 @@ void manejar_fin_inst(t_query* query, t_instruccion* inst) {
         loguear_y_sumar_pc(query, inst);
     } else {
         log_error(LOGGER_WORKER, "Error al realizar el %s en storage para la query %d", inst->nombre, query->id);
-        // TODO: Devolver la query a master para terminarla
+        enviar_query(query->id, ERROR_QUERY);
+        fin_query = true;
     }
 }
 

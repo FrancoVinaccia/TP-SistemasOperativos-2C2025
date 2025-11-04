@@ -10,9 +10,9 @@ extern t_list* lista_frames;
 extern t_list* lista_tablas_paginas;
 
 void iniciar_memoria();
-void read_mem(char*, char*, int, int);
-void write_mem(char*, char*, int, char*);
-void flush(char*, char*);
+int read_mem(char*, char*, int, int);
+int write_mem(char*, char*, int, char*);
+int flush(char*, char*);
 int traducir_direccion(char*, char*, int);
 int manejar_page_fault(t_tabla_pagina*, int);
 int obtener_frame_disponible();
