@@ -25,6 +25,7 @@ extern pthread_mutex_t mutex_rta;
 
 extern sem_t sem_respuesta;
 extern int respuesta_memoria;
+extern char* respuesta_lectura;
 
 extern int id;
 extern bool hay_interrupcion;

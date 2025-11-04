@@ -24,6 +24,7 @@ pthread_mutex_t mutex_rta;
 
 sem_t sem_respuesta;
 int respuesta_memoria;
+char* respuesta_lectura;
 
 int id;
 bool hay_interrupcion;
@@ -182,6 +183,18 @@ void manejar_comu_storage() {
                 break;
 
             case INST_DELETE:
+                manejo_respuesta(socket_storage);
+                break;
+
+            case LECTURA:
+                char* lectura = recibir_string(socket_storage);
+                pthread_mutex_lock(&mutex_rta);
+                respuesta_lectura = lectura;
+                pthread_mutex_unlock(&mutex_rta);
+                sem_post(&sem_respuesta);
+                break;
+
+            case INST_FLUSH:
                 manejo_respuesta(socket_storage);
                 break;
 

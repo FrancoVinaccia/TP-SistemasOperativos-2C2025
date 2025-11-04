@@ -81,55 +81,65 @@ void execute(t_query* query, t_instruccion* inst) {
             sem_wait(&sem_respuesta);
 
             manejar_fin_inst(query, inst);
+            liberar_instruccion(inst);
             break;
         case TRUNCATE:
             enviar_truncate(inst->file, inst->tag, atoi(inst->param1));
             sem_wait(&sem_respuesta);
 
             manejar_fin_inst(query, inst);
+            liberar_instruccion(inst);
             break;
         case WRITE:
             write_mem(inst->file, inst->tag, atoi(inst->param1), inst->param2);
             loguear_y_sumar_pc(query, inst);
+            liberar_instruccion(inst);
             break;
         case READ:
             read_mem(inst->file, inst->tag, atoi(inst->param1), atoi(inst->param2));
             loguear_y_sumar_pc(query, inst);
+            liberar_instruccion(inst);
             break;
         case TAG:
             enviar_tag(inst->file, inst->tag, inst->param1);
             sem_wait(&sem_respuesta);
 
             manejar_fin_inst(query, inst);
+            liberar_instruccion(inst);
             break;
         case COMMIT:
             enviar_file_tag_storage(inst->file, inst->tag, INST_COMMIT);
             sem_wait(&sem_respuesta);
 
             manejar_fin_inst(query, inst);
+            liberar_instruccion(inst);
             break;
         case FLUSH:
             flush(inst->file, inst->tag);
             loguear_y_sumar_pc(query, inst);
+            liberar_instruccion(inst);
             break;
         case DELETE:
             enviar_file_tag_storage(inst->file, inst->tag, INST_DELETE);
             sem_wait(&sem_respuesta);
 
             manejar_fin_inst(query, inst);
+            liberar_instruccion(inst);
             break;
         case END:
             enviar_query(query->id, FIN_QUERY);
             fin_query = true;
             loguear_y_sumar_pc(query, inst);
+            liberar_instruccion(inst);
             break;
         case ERR:
             log_error(LOGGER_WORKER, "Instrucción desconocida: %s", inst->nombre);
+            liberar_instruccion(inst);
             break;
     }
 }
 
-void manejo_fin_inst(t_query* query, t_instruccion* inst, ) {
+void manejar_fin_inst(t_query* query, t_instruccion* inst) {
     pthread_mutex_lock(&mutex_rta);
     int rta = respuesta_memoria;
     respuesta_memoria = 0;
@@ -139,6 +149,7 @@ void manejo_fin_inst(t_query* query, t_instruccion* inst, ) {
         loguear_y_sumar_pc(query, inst);
     } else {
         log_error(LOGGER_WORKER, "Error al realizar el %s en storage para la query %d", inst->nombre, query->id);
+        // TODO: Devolver la query a master para terminarla
     }
 }
 
