@@ -180,6 +180,61 @@ void crear_initial_file() {
     printf(GREEN "Initial file creado con tag BASE y bloque físico 0 asignado\n");
 }
 
+int buscar_bloque_libre() {
+    char path[256];
+    strcpy(path, PUNTO_MONTAJE);
+    strcat(path, "/bitmap.bin");
+
+    FILE* bitmap = fopen(path, "rb"); // "rb" -> read binary
+    if (bitmap == NULL) {
+        log_error(LOGGER_STORAGE, "Error fatal al abrir bitmap para buscar bloque libre.");
+        // Este es un error crítico, no deberíamos continuar
+        exit(EXIT_FAILURE); 
+    }
+
+    int cant_bloques = TAM_FS / TAM_BLOQUES;
+    int cant_bytes_bitmap = (cant_bloques + 7) / 8;
+
+    // Leemos el bitmap entero a memoria para buscar rápido
+    unsigned char* buffer = malloc(cant_bytes_bitmap);
+    if (buffer == NULL) {
+        log_error(LOGGER_STORAGE, "Error al alocar memoria para buffer de bitmap.");
+        fclose(bitmap);
+        exit(EXIT_FAILURE);
+    }
+
+    fread(buffer, sizeof(unsigned char), cant_bytes_bitmap, bitmap);
+    fclose(bitmap); // Cerramos el archivo, ya tenemos los datos en RAM.
+
+    // Iteramos por BLOQUE (bit), no por byte
+    for (int i = 0; i < cant_bloques; i++) {
+        int byte_pos = i / 8;
+        int bit_pos = i % 8;
+
+        unsigned char byte_actual = buffer[byte_pos];
+
+        // Verificamos si el bit es 0 (libre)
+        // Usamos la misma lógica que tu 'marcar_bloque_en_bitmap'
+        bool esta_libre = !(byte_actual & (1 << (7 - bit_pos)));
+
+        if (esta_libre) {
+            // ¡Encontramos uno!
+            free(buffer); // Liberamos el buffer de lectura
+
+            // Lo marcamos como ocupado (1) usando la función que ya existe
+            marcar_bloque_en_bitmap(i, 1);
+            
+            // Devolvemos el número de bloque encontrado
+            return i;
+        }
+    }
+
+    // Si salimos del loop, es porque está todo lleno
+    free(buffer);
+    log_error(LOGGER_STORAGE, "Espacio Insuficiente! No se encontraron bloques libres en el bitmap.");
+    return -1; // -1 indica "Espacio Insuficiente"
+}
+
 void marcar_bloque_en_bitmap(int numero_bloque, int ocupado) {
     char path[256];
     strcpy(path, PUNTO_MONTAJE);
@@ -256,3 +311,4 @@ char* obtener_contenido_pag(char* file, char* tag, int nro_pag) {
     fclose(archivo);
     return contenido;
 }
+

@@ -214,23 +214,178 @@ void eliminar_bloques(t_config* config, char** bloques_str_array, int bloques_nu
     free(bloques_nuevos_str);
 }
 
+
+/*logica del flush_page
+1 Debemos verificar que el File:Tag no esté COMMITED.   
+2 Debemos verificar que la escritura no esté "fuera de límite" (nro_pag debe ser menor al total de bloques asignados).   
+3.1 Si el bloque físico actual es el bloque 0 (porque el archivo recién se truncó),
+ o si es un bloque compartido por otros hard links (es decir, st.st_nlink > 2), debemos realizar CoW.   
+CoW significa: buscar un bloque físico nuevo y libre, escribir el contenido allí, y actualizar el hard link del bloque lógico para que apunte a este nuevo bloque físico.   
+
+3.2 Si el bloque físico actual no es 0 y no es compartido (st.st_nlink == 2), podemos escribirlo directamente.
+
+*/
+
+
 int flush_page(char* file, char* tag, int nro_pag, char* contenido) {
     t_file* s_file = buscar_file(file);
     if(s_file == NULL) {
-        log_error(LOGGER_STORAGE, "No se encontro la el file %s", file);
+        log_error(LOGGER_STORAGE, "No se encontro el file %s", file);
         return 0;
     }
     t_tag* s_tag = buscar_tag(s_file->tags, tag);
     if(s_tag == NULL) {
-        log_error(LOGGER_STORAGE, "No se encontro la el tag %s", tag);
+        log_error(LOGGER_STORAGE, "No se encontro el tag %s", tag);
         return 0;
     }
 
-    // Verificar si no hay otro archivo apuntando a ese mismo bloque fisico y que ademas la file tag no este commited
-    // -- si hay
-    // -- busca un nuevo bloque fisico al que apuntar que este vacio, y lo escribe
-    // -- si no hay
-    // -- escribe normalmente
+    [cite_start]// 1. Verificar estado COMMITED [cite: 398, 418]
+    char* estado = config_get_string_value(s_tag->config, "ESTADO");
+    if(strcmp(estado, "COMMITED") == 0) {
+        log_error(LOGGER_STORAGE, "Escritura no permitida: El File:Tag %s:%s está en estado COMMITED", file, tag);
+        return 0;
+    }
+
+    [cite_start]// 2. Verificar que la página esté dentro de los límites [cite: 420]
+    int tamanio_actual = config_get_int_value(s_tag->config, "TAMAÑO");
+    int bloques_actuales = tamanio_actual / TAM_BLOQUES;
+    if (nro_pag >= bloques_actuales) {
+        log_error(LOGGER_STORAGE, "Escritura fuera de limite: %s:%s, Tamaño: %d, Bloque: %d", file, tag, tamanio_actual, nro_pag);
+        return 0;
+    }
+
+    // 3. Obtener el bloque físico actual
+    char* bloques_str_con_corchetes = config_get_string_value(s_tag->config, "BLOCKS");
+    char* bloques_str_sin_corchetes = string_substring(bloques_str_con_corchetes, 1, strlen(bloques_str_con_corchetes) - 2);
+    char** bloques_str_array = string_split(bloques_str_sin_corchetes, ",");
+    
+    int nro_bloque_fisico_actual = atoi(bloques_str_array[nro_pag]);
+
+    char path_bloque_fisico_actual[512];
+    sprintf(path_bloque_fisico_actual, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque_fisico_actual);
+
+    // 4. Lógica de Copy-on-Write (CoW)
+    struct stat st;
+    if (stat(path_bloque_fisico_actual, &st) == -1) {
+        log_error(LOGGER_STORAGE, "Error al hacer stat del bloque fisico: %s", path_bloque_fisico_actual);
+        string_array_destroy(bloques_str_array);
+        free(bloques_str_sin_corchetes);
+        return 0;
+    }
+
+    // Decidimos si hacemos CoW.
+    // Hacemos CoW si:
+    [cite_start]// a) El bloque actual es el bloque 0 (recién truncado, sin escritura previa) [cite: 386]
+    [cite_start]// b) El bloque actual tiene más de 2 links (1=physical_blocks, 1=este logical_blocks, >2=compartido) [cite: 400]
+    bool es_bloque_cero = (nro_bloque_fisico_actual == 0);
+    
+    // st_nlink == 1 es solo el archivo fisico
+    // st_nlink == 2 es el fisico + 1 hard link (este)
+    // st_nlink > 2 es el fisico + este hard link + OTROS (compartido)
+    bool es_compartido = (st.st_nlink > 2); 
+
+    if (es_bloque_cero || es_compartido) {
+        [cite_start]// --- PATH B: COPY-ON-WRITE --- [cite: 400]
+        if(es_bloque_cero) {
+            log_info(LOGGER_STORAGE, "FLUSH CoW: %s:%s Pag: %d. Bloque %d es bloque 0. Buscando nuevo bloque.", file, tag, nro_pag, nro_bloque_fisico_actual);
+        } else {
+            log_info(LOGGER_STORAGE, "FLUSH CoW: %s:%s Pag: %d. Bloque %d es compartido (%d links). Buscando nuevo bloque.", file, tag, nro_pag, nro_bloque_fisico_actual, st.st_nlink);
+        }
+
+        int nro_bloque_fisico_nuevo = buscar_bloque_libre(); // ¡Necesito esta función!
+        
+        if (nro_bloque_fisico_nuevo == -1) {
+            [cite_start]log_error(LOGGER_STORAGE, "Espacio Insuficiente. No se pudo asignar un nuevo bloque para %s:%s", file, tag); [cite: 415]
+            string_array_destroy(bloques_str_array);
+            free(bloques_str_sin_corchetes);
+            return 0; // Error: Espacio Insuficiente
+        }
+        [cite_start]log_info(LOGGER_STORAGE, "Bloque Físico Reservado: %s:%s Número de Bloque: %d", file, tag, nro_bloque_fisico_nuevo); [cite: 437]
+
+        char path_bloque_fisico_nuevo[512];
+        sprintf(path_bloque_fisico_nuevo, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque_fisico_nuevo);
+
+        // Escribir contenido en el *nuevo* bloque
+        FILE* bloque_nuevo = fopen(path_bloque_fisico_nuevo, "wb");
+        if (bloque_nuevo == NULL) {
+            log_error(LOGGER_STORAGE, "Error al abrir nuevo bloque fisico %s", path_bloque_fisico_nuevo);
+            marcar_bloque_en_bitmap(nro_bloque_fisico_nuevo, 0); // Rollback
+            string_array_destroy(bloques_str_array);
+            free(bloques_str_sin_corchetes);
+            return 0;
+        }
+
+        [cite_start]usleep(RETARDO_ACCESO_BLOQUE * 1000); [cite: 423]
+        fwrite(contenido, 1, TAM_BLOQUES, bloque_nuevo); // Asumimos que contenido tiene TAM_BLOQUES
+        fclose(bloque_nuevo);
+        [cite_start]log_info(LOGGER_STORAGE, "Bloque Lógico Escrito %s:%s Número de Bloque: %d (Físico: %d)", file, tag, nro_pag, nro_bloque_fisico_nuevo); [cite: 435]
+
+        // Actualizar el hard link
+        char path_bloque_logico[512];
+        sprintf(path_bloque_logico, "%s/%06d.dat", s_tag->path_logical, nro_pag);
+        
+        if (unlink(path_bloque_logico) == -1) {
+            log_warning(LOGGER_STORAGE, "Error al borrar hard link antiguo: %s", path_bloque_logico);
+        }
+        
+        if (link(path_bloque_fisico_nuevo, path_bloque_logico) == -1) {
+            log_error(LOGGER_STORAGE, "Error al crear nuevo hard link: %s -> %s", path_bloque_fisico_nuevo, path_bloque_logico);
+            // Error grave, pero continuamos para actualizar metadata
+        }
+        [cite_start]log_info(LOGGER_STORAGE, "Hard Link Agregado: %s:%s bloque lógico %d al bloque físico %d", file, tag, nro_pag, nro_bloque_fisico_nuevo); [cite: 439]
+
+
+        // Actualizar metadata.config (re-usando lógica de eliminar_bloques)
+        free(bloques_str_array[nro_pag]);
+        char nuevo_nro_str[12];
+        sprintf(nuevo_nro_str, "%d", nro_bloque_fisico_nuevo);
+        bloques_str_array[nro_pag] = strdup(nuevo_nro_str); // strdup para que string_array_destroy funcione bien
+
+        char* bloques_nuevos_str = string_new();
+        string_append(&bloques_nuevos_str, "[");
+        for (int i = 0; i < bloques_actuales; i++) {
+            string_append(&bloques_nuevos_str, bloques_str_array[i]);
+            if (i < bloques_actuales - 1) {
+                string_append(&bloques_nuevos_str, ",");
+            }
+        }
+        string_append(&bloques_nuevos_str, "]");
+        config_set_value(s_tag->config, "BLOCKS", bloques_nuevos_str);
+        free(bloques_nuevos_str);
+        
+        config_save(s_tag->config);
+
+        // Verificar si el bloque *anterior* (el compartido) quedó huérfano
+        // (re-usando lógica de achicar_file_tag)
+        struct stat st_old;
+        if (stat(path_bloque_fisico_actual, &st_old) == -1) {
+            log_warning(LOGGER_STORAGE, "Error al hacer stat del bloque fisico *anterior*: %s", path_bloque_fisico_actual);
+        } else if (st_old.st_nlink == 1 && !es_bloque_cero) { // 1 = solo el archivo en physical_blocks
+            [cite_start]log_info(LOGGER_STORAGE, "Bitmap: Liberando bloque fisico %d (reemplazado por CoW)", nro_bloque_fisico_actual); [cite: 438]
+            marcar_bloque_en_bitmap(nro_bloque_fisico_actual, 0); // 0 = LIBRE
+        }
+
+    } else {
+        [cite_start]// --- PATH A: ESCRITURA DIRECTA --- [cite: 399]
+        // (El bloque no es 0 y solo tiene 2 links: physical_blocks y este logical_blocks)
+        log_info(LOGGER_STORAGE, "FLUSH Escritura Directa: %s:%s Pag: %d. Bloque %d.", file, tag, nro_pag, nro_bloque_fisico_actual);
+        
+        FILE* bloque_actual = fopen(path_bloque_fisico_actual, "wb");
+        if (bloque_actual == NULL) {
+            log_error(LOGGER_STORAGE, "Error al abrir bloque fisico %s", path_bloque_fisico_actual);
+            string_array_destroy(bloques_str_array);
+            free(bloques_str_sin_corchetes);
+            return 0;
+        }
+        
+        [cite_start]usleep(RETARDO_ACCESO_BLOQUE * 1000); [cite: 423]
+        fwrite(contenido, 1, TAM_BLOQUES, bloque_actual);
+        fclose(bloque_actual);
+        [cite_start]log_info(LOGGER_STORAGE, "Bloque Lógico Escrito %s:%s Número de Bloque: %d (Físico: %d)", file, tag, nro_pag, nro_bloque_fisico_actual); [cite: 435]
+    }
+
+    string_array_destroy(bloques_str_array);
+    free(bloques_str_sin_corchetes);
 
     return 1;
 }
