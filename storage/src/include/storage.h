@@ -52,6 +52,19 @@ typedef struct {
     char* new_tag;
 } t_inst_tag;
 
+typedef struct {
+    char* file;
+    char* tag;
+    int nro_pag;
+    char* contenido;
+} t_inst_flush;
+
+typedef struct {
+    char* file;
+    char* tag;
+    int nro_pag;
+} t_solicitud_pagina;
+
 void inicializar_config(char* arg);
 void iniciar_storage();
 void iniciar_conexiones();

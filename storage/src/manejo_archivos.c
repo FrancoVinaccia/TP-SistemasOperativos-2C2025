@@ -235,3 +235,24 @@ void actualizar_block_hash_index(char* contenido, int bloque_fisico) {
     fclose(index_file);
 }
 
+char* obtener_contenido_pag(char* file, char* tag, int nro_pag) {
+    char path[512];
+    sprintf(path, "%s/files/%s/%s/logical_blocks/%06d.dat", PUNTO_MONTAJE, file, tag, nro_pag);
+
+    FILE* archivo = fopen(path, "rb");
+    if (archivo == NULL) {
+        perror("Error al abrir el archivo de la página");
+        return NULL;
+    }
+
+    fseek(archivo, 0, SEEK_END);
+    long tamaño = ftell(archivo);
+    fseek(archivo, 0, SEEK_SET);
+
+    char* contenido = malloc(tamaño + 1);
+    fread(contenido, 1, tamaño, archivo);
+    contenido[tamaño] = '\0';
+
+    fclose(archivo);
+    return contenido;
+}

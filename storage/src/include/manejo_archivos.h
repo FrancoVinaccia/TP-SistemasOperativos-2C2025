@@ -11,4 +11,6 @@ void inicializar_bitmap();
 void marcar_bloque_en_bitmap(int, int);
 void actualizar_block_hash_index(char*, int);
 
+char* obtener_contenido_pag(char*, char*, int);
+
 #endif //MANEJO_ARCHIVOS_H_

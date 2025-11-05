@@ -49,6 +49,7 @@ typedef enum {
     QUERY,
     LECTURA,
     FIN_QUERY,
+    ERROR_QUERY,
     INST_CREATE,
     INST_TRUNCATE,
     INST_WRITE,
@@ -59,7 +60,8 @@ typedef enum {
     INST_DELETE,
     INST_END,
     INTERRUPCION,
-    INT_QUERY
+    INT_QUERY,
+    SOLICITUD_PAGINA
 } op_code;
 
 typedef struct {

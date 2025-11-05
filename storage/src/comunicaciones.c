@@ -104,3 +104,79 @@ t_inst_tag* deserializar_tag(t_buffer* buffer) {
 
     return tag;
 }
+
+t_inst_flush* recibir_flush(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    t_inst_flush* flush = deserializar_flush(paquete->buffer);
+    eliminar_paquete(paquete);
+    return flush;
+}
+
+t_inst_flush* deserializar_flush(t_buffer* buffer) {
+    void* stream = buffer->stream;
+    int offset = 0;
+    t_inst_flush* flush = malloc(sizeof(t_inst_flush));
+
+    uint32_t tam_file;
+    memcpy(&tam_file, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    flush->file = malloc(tam_file);
+    memcpy(flush->file, stream + offset, tam_file);
+    offset += tam_file;
+
+    uint32_t tam_tag;
+    memcpy(&tam_tag, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    flush->tag = malloc(tam_tag);
+    memcpy(flush->tag, stream + offset, tam_tag);
+    offset += tam_tag;
+
+    memcpy(&flush->nro_pag, stream + offset, sizeof(int));
+    offset += sizeof(int);
+
+    uint32_t tam_contenido;
+    memcpy(&tam_contenido, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    flush->contenido = malloc(tam_contenido);
+    memcpy(flush->contenido, stream + offset, tam_contenido);
+    offset += tam_contenido;
+
+    return flush;
+}
+
+t_solicitud_pagina* recibir_solicitud_pagina(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    t_solicitud_pagina* solicitud = deserializar_solicitud_pagina(paquete->buffer);
+    eliminar_paquete(paquete);
+    return solicitud;
+}
+
+t_solicitud_pagina* deserializar_solicitud_pagina(t_buffer* buffer) {
+    void* stream = buffer->stream;
+    int offset = 0;
+    t_solicitud_pagina* solicitud = malloc(sizeof(t_solicitud_pagina));
+
+    uint32_t tam_file;
+    memcpy(&tam_file, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    solicitud->file = malloc(tam_file);
+    memcpy(solicitud->file, stream + offset, tam_file);
+    offset += tam_file;
+
+    uint32_t tam_tag;
+    memcpy(&tam_tag, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    solicitud->tag = malloc(tam_tag);
+    memcpy(solicitud->tag, stream + offset, tam_tag);
+    offset += tam_tag;
+
+    memcpy(&solicitud->nro_pag, stream + offset, sizeof(int));
+    offset += sizeof(int);
+
+    return solicitud;
+}

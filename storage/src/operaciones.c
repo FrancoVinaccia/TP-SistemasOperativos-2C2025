@@ -214,13 +214,26 @@ void eliminar_bloques(t_config* config, char** bloques_str_array, int bloques_nu
     free(bloques_nuevos_str);
 }
 
-// int write() {
+int flush_page(char* file, char* tag, int nro_pag, char* contenido) {
+    t_file* s_file = buscar_file(file);
+    if(s_file == NULL) {
+        log_error(LOGGER_STORAGE, "No se encontro la el file %s", file);
+        return 0;
+    }
+    t_tag* s_tag = buscar_tag(s_file->tags, tag);
+    if(s_tag == NULL) {
+        log_error(LOGGER_STORAGE, "No se encontro la el tag %s", tag);
+        return 0;
+    }
 
-// }
+    // Verificar si no hay otro archivo apuntando a ese mismo bloque fisico y que ademas la file tag no este commited
+    // -- si hay
+    // -- busca un nuevo bloque fisico al que apuntar que este vacio, y lo escribe
+    // -- si no hay
+    // -- escribe normalmente
 
-// int read() {
-
-// }
+    return 1;
+}
 
 int tag(char* file, char* tag, char* tag_destino) {
     t_file* s_file = buscar_file(file);
@@ -334,8 +347,6 @@ int commit(char* file, char* tag) {
 
     return 1;
 }
-
-
 
 int delete(char* file, char* tag) {
     t_file* s_file = buscar_file(file);
