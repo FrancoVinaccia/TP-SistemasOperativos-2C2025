@@ -471,19 +471,7 @@ int tag(char* file, char* tag, char* tag_destino) {
     return 1;
 }
 
-int commit(char* file, char* tag) {
-    t_file* s_file = buscar_file(file);
-    if (s_file == NULL) {
-        log_error(LOGGER_STORAGE, "COMMIT: No se encontró el file %s", file);
-        return 0;
-    }
-
-    t_tag* s_tag = buscar_tag(s_file->tags, tag);
-    if (s_tag == NULL) {
-        log_error(LOGGER_STORAGE, "COMMIT: No se encontró el tag %s:%s", file, tag);
-        return 0;
-    }
-
+//LOGICA DE COMMIT
     // Te fijas si no esta commited, si lo esta retutn 1
 
     // Obtenes la lista de bloques logicos y a que fisico apuntan
@@ -499,6 +487,141 @@ int commit(char* file, char* tag) {
     //      - Si no existe:
     //        - Crea una nueva entrada en el config de hash con el hash del contenido y el numero de bloque fisico actual
     //        - No haces nada con el bloque fisico actual
+
+int commit(char* file, char* tag) {
+    t_file* s_file = buscar_file(file);
+    if (s_file == NULL) {
+        log_error(LOGGER_STORAGE, "COMMIT: No se encontró el file %s", file);
+        return 0; // Error: File inexistente
+    }
+
+    t_tag* s_tag = buscar_tag(s_file->tags, tag);
+    if (s_tag == NULL) {
+        log_error(LOGGER_STORAGE, "COMMIT: No se encontró el tag %s:%s", file, tag);
+        return 0; // Error: Tag inexistente
+    }
+
+    // Te fijas si no esta commited, si lo esta return 1
+    char* estado = config_get_string_value(s_tag->config, "ESTADO");
+    if (strcmp(estado, "COMMITED") == 0) {
+        log_info(LOGGER_STORAGE, "COMMIT: El File:Tag %s:%s ya estaba en estado COMMITED", file, tag);
+        return 1; // No es un error, solo no hacemos nada
+    }
+
+    // Cargamos el índice de Hashes
+    char path_hash_index[256];
+    sprintf(path_hash_index, "%s/block_hash_index.config", PUNTO_MONTAJE);
+    t_config* hash_index_config = config_create(path_hash_index);
+    if(hash_index_config == NULL) {
+        log_error(LOGGER_STORAGE, "COMMIT: Error fatal al abrir block_hash_index.config");
+        return 0;
+    }
+
+    // Obtenes la lista de bloques logicos y a que fisico apuntan
+    char* bloques_str_con_corchetes = config_get_string_value(s_tag->config, "BLOCKS");
+    char* bloques_str_sin_corchetes = string_substring(bloques_str_con_corchetes, 1, strlen(bloques_str_con_corchetes) - 2);
+    char** bloques_str_array = string_split(bloques_str_sin_corchetes, ",");
+
+    int i = 0;
+    bool se_hizo_commit = false; // Para saber si guardamos el hash_index
+
+    // Por cada bloque logico haces lo siguiente:
+    while(bloques_str_array[i] != NULL) {
+        int nro_bloque_fisico_actual = atoi(bloques_str_array[i]);
+        
+        // El bloque 0 (vacío) nunca se deduplica y se ignora
+        if (nro_bloque_fisico_actual == 0) {
+            i++;
+            continue;
+        }
+
+        // - Lee el contenido del bloque fisico
+        char* contenido = leer_bloque_fisico(nro_bloque_fisico_actual);
+        if (contenido == NULL) {
+            log_error(LOGGER_STORAGE, "COMMIT: Error al leer contenido de bloque físico %d. Abortando commit.", nro_bloque_fisico_actual);
+            config_destroy(hash_index_config);
+            free(bloques_str_sin_corchetes);
+            string_array_destroy(bloques_str_array);
+            return 0;
+        }
+
+        // - Calcula el hash de dicho contenido
+        char* hash = crypto_md5(contenido, TAM_BLOQUES);
+        
+        // - Busca en el config de hash si existe algun bloque con ese hash
+        if (config_has_property(hash_index_config, hash)) {
+            //      - Si existe: (DEDUPLICAR)
+            char* bloque_existente_str = config_get_string_value(hash_index_config, hash);
+            int nro_bloque_fisico_existente = atoi(bloque_existente_str + 5); // Saltea "block"
+
+            if (nro_bloque_fisico_actual != nro_bloque_fisico_existente) {
+                // El bloque actual apunta a un bloque que no es el "oficial" con ese hash
+                log_info(LOGGER_STORAGE, "Deduplicación de Bloque: %s:%s Bloque Lógico %d se reasigna de %d a %d (Hash: %s)", file, tag, i, nro_bloque_fisico_actual, nro_bloque_fisico_existente, hash);
+
+                // - Cambia el hard link del bloque logico para que apunte a ese bloque fisico
+                char path_bloque_logico[512];
+                sprintf(path_bloque_logico, "%s/%06d.dat", s_tag->path_logical, i);
+                
+                char path_bloque_fisico_existente[512];
+                sprintf(path_bloque_fisico_existente, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque_fisico_existente);
+
+                unlink(path_bloque_logico); // Borra link viejo
+                if (link(path_bloque_fisico_existente, path_bloque_logico) == -1) { // Crea link nuevo
+                    log_error(LOGGER_STORAGE, "COMMIT: Error CRITICO al re-linkear bloque %d a %d", i, nro_bloque_fisico_existente);
+                }
+                log_info(LOGGER_STORAGE, "Hard Link Agregado: %s:%s bloque lógico %d al bloque físico %d", file, tag, i, nro_bloque_fisico_existente);
+
+
+                // - Actualiza el array en memoria para guardarlo en metadata
+                free(bloques_str_array[i]);
+                char nro_str[10];
+                sprintf(nro_str, "%d", nro_bloque_fisico_existente);
+                bloques_str_array[i] = strdup(nro_str);
+
+                // - Marca como libre el bloque fisico que estaba apuntando antes (si quedó huérfano)
+                char path_bloque_fisico_actual[512];
+                sprintf(path_bloque_fisico_actual, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque_fisico_actual);
+                
+                struct stat st;
+                if (stat(path_bloque_fisico_actual, &st) == -1) {
+                    log_warning(LOGGER_STORAGE, "COMMIT: Error al hacer stat del bloque fisico %d", nro_bloque_fisico_actual);
+                } else if (st.st_nlink == 1) { // 1 = solo el archivo en physical_blocks
+                    log_info(LOGGER_STORAGE, "Bloque Físico Liberado: %s:%s Número de Bloque: %d (por deduplicación)", file, tag, nro_bloque_fisico_actual);
+                    marcar_bloque_en_bitmap(nro_bloque_fisico_actual, 0); // 0 = LIBRE
+                }
+            }
+            
+        } else {
+            //      - Si no existe: (BLOQUE NUEVO)
+            log_info(LOGGER_STORAGE, "COMMIT: Bloque %d (%s:%s) es nuevo. Agregando al hash index (Hash: %s).", nro_bloque_fisico_actual, file, tag, hash);
+            actualizar_block_hash_index(hash_index_config, contenido, nro_bloque_fisico_actual);
+            se_hizo_commit = true; // Marcamos que hay que guardar el hash_index
+        }
+        
+        free(contenido);
+        free(hash);
+        i++;
+    }
+
+    // Guardamos el block_hash_index.config SI le agregamos algo
+    if(se_hizo_commit) {
+        config_save(hash_index_config);
+    }
+    config_destroy(hash_index_config);
+
+
+    // Actualizar metadata.config del tag
+    // (Re-usamos la lógica de eliminar_bloques para reconstruir el string del array)
+    eliminar_bloques(s_tag->config, bloques_str_array, i); 
+    
+    config_set_value(s_tag->config, "ESTADO", "COMMITED");
+    config_save(s_tag->config);
+
+    log_info(LOGGER_STORAGE, "Commit de File:Tag %s:%s realizado con éxito", file, tag);
+
+    // Limpieza
+    free(bloques_str_sin_corchetes);
+    string_array_destroy(bloques_str_array);
 
     return 1;
 }

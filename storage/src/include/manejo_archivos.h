@@ -13,6 +13,8 @@ void actualizar_block_hash_index(char*, int);
 
 int buscar_bloque_libre();
 
+char* leer_bloque_fisico(int);
+
 char* obtener_contenido_pag(char*, char*, int);
 
 #endif //MANEJO_ARCHIVOS_H_

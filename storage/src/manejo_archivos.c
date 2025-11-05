@@ -166,7 +166,20 @@ void crear_initial_file() {
     
     // 5. Marcar el bloque 0 como ocupado en el bitmap
     marcar_bloque_en_bitmap(0, 1);
-    actualizar_block_hash_index(buffer, 0);
+    char path_hash_index[256];
+    sprintf(path_hash_index, "%s/block_hash_index.config", PUNTO_MONTAJE);
+    
+    // Creamos/Cargamos el config del hash index
+    t_config* hash_index_config = config_create(path_hash_index); 
+    if(hash_index_config == NULL) {
+         perror("Error al crear/abrir block_hash_index.config en initial_file");
+         exit(EXIT_FAILURE);
+    }
+
+    actualizar_block_hash_index(hash_index_config, buffer, 0); // buffer tiene '000...'
+    
+    config_save(hash_index_config); // Guardamos el cambio
+    config_destroy(hash_index_config);
 
     // 6. Haces el hard_link del bloque logico 0 al fisico 0
     char path_logical_0[512];
@@ -269,25 +282,20 @@ void marcar_bloque_en_bitmap(int numero_bloque, int ocupado) {
 }
 
 // FIXME
-void actualizar_block_hash_index(char* contenido, int bloque_fisico) {
-    char path[256];
-    strcpy(path, PUNTO_MONTAJE);
-    strcat(path, "/block_hash_index.config");
+void actualizar_block_hash_index(t_config* hash_index, char* contenido, int bloque_fisico) {
+    // 1. Calcula el hash usando el tamaño de bloque, NO strlen
+    char* hash = crypto_md5(contenido, TAM_BLOQUES);
+
+    // 2. Prepara el nombre del bloque
+    char bloque_str[32];
+    snprintf(bloque_str, sizeof(bloque_str), "block%04d", bloque_fisico);
+
+    // 3. Agrega/actualiza el valor en el t_config (esto NO guarda en disco)
+    config_set_value(hash_index, hash, bloque_str);
     
-    FILE* index_file = fopen(path, "a");
-    if (index_file == NULL) {
-        perror("Error al abrir block_hash_index.config");
-        exit(EXIT_FAILURE);
-    }
-    
-    char bloque[32];
-    snprintf(bloque, sizeof(bloque), "block%04d", bloque_fisico);
+    log_info(LOGGER_STORAGE, "Hash Index (en memoria): Se asocio HASH %s al Bloque %d", hash, bloque_fisico);
 
-    char* hash = crypto_md5(contenido, strlen(contenido));
-
-    fprintf(index_file, "%s=%s\n", hash, bloque);
-
-    fclose(index_file);
+    free(hash);
 }
 
 char* obtener_contenido_pag(char* file, char* tag, int nro_pag) {
@@ -312,3 +320,32 @@ char* obtener_contenido_pag(char* file, char* tag, int nro_pag) {
     return contenido;
 }
 
+char* leer_bloque_fisico(int nro_bloque_fisico) {
+    char path[512];
+    sprintf(path, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque_fisico);
+
+    FILE* archivo = fopen(path, "rb");
+    if (archivo == NULL) {
+        log_error(LOGGER_STORAGE, "COMMIT: Error al leer bloque físico %d desde %s", nro_bloque_fisico, path);
+        return NULL;
+    }
+
+    // Usamos malloc para reservar memoria para el contenido
+    char* contenido = malloc(TAM_BLOQUES);
+    if (contenido == NULL) {
+        log_error(LOGGER_STORAGE, "COMMIT: Error de malloc al leer bloque físico");
+        fclose(archivo);
+        return NULL;
+    }
+
+    // Aplicamos retardo por acceso a bloque
+    usleep(RETARDO_ACCESO_BLOQUE * 1000);
+    size_t leido = fread(contenido, 1, TAM_BLOQUES, archivo);
+
+    if (leido < TAM_BLOQUES) {
+        log_warning(LOGGER_STORAGE, "COMMIT: Lectura incompleta (leido %zu bytes) del bloque físico %d", leido, nro_bloque_fisico);
+    }
+
+    fclose(archivo);
+    return contenido;
+}
