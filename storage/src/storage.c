@@ -223,7 +223,12 @@ void* procesar_conexion_worker(void* void_args) {
 
             case INST_COMMIT:
                 t_file_tag* inst_commit = recibir_file_tag(socket_cliente);
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_COMMIT, 1);
+                int commit_result = commit(inst_commit->file, inst_commit->tag);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_COMMIT, commit_result);
+
+                free(inst_commit->file);
+                free(inst_commit->tag);
+                free(inst_commit);
                 break;
 
             case INST_FLUSH:
@@ -239,7 +244,12 @@ void* procesar_conexion_worker(void* void_args) {
 
             case INST_DELETE:
                 t_file_tag* inst_delete = recibir_file_tag(socket_cliente);
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_DELETE, 1);
+                int delete_result = delete(inst_delete->file, inst_delete->tag);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_DELETE, delete_result);
+
+                free(inst_delete->file);
+                free(inst_delete->tag);
+                free(inst_delete);
                 break;
             
             default:

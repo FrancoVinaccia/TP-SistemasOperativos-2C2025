@@ -172,8 +172,8 @@ void crear_initial_file() {
     // Creamos/Cargamos el config del hash index
     t_config* hash_index_config = config_create(path_hash_index); 
     if(hash_index_config == NULL) {
-         perror("Error al crear/abrir block_hash_index.config en initial_file");
-         exit(EXIT_FAILURE);
+        perror("Error al crear/abrir block_hash_index.config en initial_file");
+        exit(EXIT_FAILURE);
     }
 
     actualizar_block_hash_index(hash_index_config, buffer, 0); // buffer tiene '000...'
@@ -281,7 +281,6 @@ void marcar_bloque_en_bitmap(int numero_bloque, int ocupado) {
     fclose(bitmap);
 }
 
-// FIXME
 void actualizar_block_hash_index(t_config* hash_index, char* contenido, int bloque_fisico) {
     // 1. Calcula el hash usando el tamaño de bloque, NO strlen
     char* hash = crypto_md5(contenido, TAM_BLOQUES);

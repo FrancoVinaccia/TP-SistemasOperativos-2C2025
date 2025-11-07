@@ -9,7 +9,7 @@ void crear_initial_file();
 void inicializar_bitmap();
 
 void marcar_bloque_en_bitmap(int, int);
-void actualizar_block_hash_index(char*, int);
+void actualizar_block_hash_index(t_config*, char*, int);
 
 int buscar_bloque_libre();
 
