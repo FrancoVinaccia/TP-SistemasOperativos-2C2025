@@ -21,6 +21,8 @@ pthread_t hilo_server_worker;
 
 bool storage_terminado = false;
 
+t_list* lista_files;
+
 int main(int argc, char* argv[]) {
 
     if(strcmp(argv[1], "SUPER") == 0) {
@@ -84,6 +86,8 @@ void iniciar_storage() {
         log_info(LOGGER_STORAGE, "Iniciando Storage en modo normal...");
         // TODO
     }
+
+    lista_files = list_create();
 }
 
 void iniciar_conexiones() {
@@ -167,40 +171,87 @@ void* procesar_conexion_worker(void* void_args) {
             break;
         }
 
+        usleep(RETARDO_OPERACION * 1000);
+
         switch(cod) {
             case HANDSHAKE_WORKER:
                 log_info(LOGGER_STORAGE, "HANDSHAKE_WORKER recibido");
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, HANDSHAKE_STORAGE, TAM_BLOQUES);
                 break;
+                
             case INST_CREATE:
                 t_file_tag* inst_create = recibir_file_tag(socket_cliente);
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_CREATE, 1);
+                int resultado_create = create_file_tag(inst_create->file, inst_create->tag);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_CREATE, resultado_create);
+
+                free(inst_create->file);
+                free(inst_create->tag);
+                free(inst_create);
                 break;
+
             case INST_TRUNCATE:
                 t_truncate* inst_truncate = recibir_truncate(socket_cliente);
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TRUNCATE, 1);
+                int resultado_truncate = truncate_op(inst_truncate->file, inst_truncate->tag, inst_truncate->tamanio);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TRUNCATE, resultado_truncate);
+
+                free(inst_truncate->file);
+                free(inst_truncate->tag);
+                free(inst_truncate);
                 break;
-            case INST_WRITE:   
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_WRITE, 1);
+
+            case SOLICITUD_PAGINA:
+                t_solicitud_pagina* solicitud_pagina = recibir_solicitud_pagina(socket_cliente);
+                char* contenido = obtener_contenido_pag(solicitud_pagina->file, solicitud_pagina->tag, solicitud_pagina->nro_pag);
+                enviar_string(socket_cliente, contenido, SOLICITUD_PAGINA);
+                free(contenido);
+
+                free(solicitud_pagina->file);
+                free(solicitud_pagina->tag);
+                free(solicitud_pagina);
                 break;
-            case INST_READ:
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_READ, 1);
-                break;
+
             case INST_TAG:
-                t_tag* inst_tag = recibir_tag(socket_cliente);
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TAG, 1);
+                t_inst_tag* inst_tag = recibir_tag(socket_cliente);
+                int resultado_tag = tag(inst_tag->file, inst_tag->tag, inst_tag->new_tag);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TAG, resultado_tag);
+
+                free(inst_tag->file);
+                free(inst_tag->tag);
+                free(inst_tag->new_tag);
+                free(inst_tag);
                 break;
+
             case INST_COMMIT:
                 t_file_tag* inst_commit = recibir_file_tag(socket_cliente);
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_COMMIT, 1);
+                int commit_result = commit(inst_commit->file, inst_commit->tag);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_COMMIT, commit_result);
+
+                free(inst_commit->file);
+                free(inst_commit->tag);
+                free(inst_commit);
                 break;
+
             case INST_FLUSH:
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_FLUSH, 1);
+                t_inst_flush* inst_flush = recibir_flush(socket_cliente);
+                int flush_result = flush_page(inst_flush->file, inst_flush->tag, inst_flush->nro_pag, inst_flush->contenido);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_FLUSH, flush_result);
+
+                free(inst_flush->file);
+                free(inst_flush->tag);
+                free(inst_flush->contenido);
+                free(inst_flush);
                 break;
+
             case INST_DELETE:
                 t_file_tag* inst_delete = recibir_file_tag(socket_cliente);
-                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_DELETE, 1);
+                int delete_result = delete(inst_delete->file, inst_delete->tag);
+                enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_DELETE, delete_result);
+
+                free(inst_delete->file);
+                free(inst_delete->tag);
+                free(inst_delete);
                 break;
+            
             default:
                 log_warning(LOGGER_STORAGE, "Código de operación desconocido: %d", cod);
                 break;

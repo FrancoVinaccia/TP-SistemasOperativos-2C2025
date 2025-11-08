@@ -5,5 +5,6 @@
 #include "storage.h"
 #include "comunicaciones.h"
 #include "manejo_archivos.h"
+#include "operaciones.h"
 
 #endif //GESTOR_H_
