@@ -20,6 +20,13 @@ pthread_t hilo_com_master;
 pthread_t hilo_com_storage;
 
 pthread_mutex_t mutex_interrupcion;
+pthread_mutex_t mutex_rta;
+pthread_mutex_t mutex_persistencia;
+
+sem_t sem_respuesta;
+int respuesta_memoria;
+int paginas_a_persistir;
+char* respuesta_contenido;
 
 int id;
 bool hay_interrupcion;
@@ -65,6 +72,10 @@ void inicializar_config(char* arg) {
 
 void iniciar_worker() {
     pthread_mutex_init(&mutex_interrupcion, NULL);
+    pthread_mutex_init(&mutex_rta, NULL);
+    pthread_mutex_init(&mutex_persistencia, NULL);
+
+    sem_init(&sem_respuesta, 0, 0);
 }
 
 void iniciar_conexiones() {
@@ -120,9 +131,13 @@ void manejar_comu_master() {
 
                 log_info(LOGGER_WORKER, GREEN "## Query <%d>: Se recibe la Query. El path de operaciones es: <%s>", query->id, query->path);
 
+                query_ejecutandose = query->id;
                 ejecutar_ciclo_instruccion(query);
+                query_ejecutandose = -1;
 
                 log_info(LOGGER_WORKER, "Se termino el ciclo del query: %d", query->id);
+                free(query->path);
+                free(query);
                 break;
 
             case INTERRUPCION:
@@ -130,6 +145,7 @@ void manejar_comu_master() {
                 hay_interrupcion = true;
                 pthread_mutex_unlock(&mutex_interrupcion);
                 break;
+
             default:
                 log_warning(LOGGER_WORKER, "Código de operación desconocido: %d en server MASTER", cod);
                 break;
@@ -152,10 +168,62 @@ void manejar_comu_storage() {
                 TAM_BLOQUE = recibir_entero(socket_storage);
                 iniciar_memoria();
                 break;
+
+            case INST_CREATE:
+                manejo_respuesta(socket_storage);
+                break;
+
+            case INST_TRUNCATE:
+                manejo_respuesta(socket_storage);
+                break;
+
+            case INST_TAG:
+                manejo_respuesta(socket_storage);
+                break;
+
+            case INST_COMMIT:
+                manejo_respuesta(socket_storage);
+                break;
+
+            case INST_DELETE:
+                manejo_respuesta(socket_storage);
+                break;
+
+            case SOLICITUD_PAGINA:
+                char* contenido = recibir_string(socket_storage);
+                pthread_mutex_lock(&mutex_rta);
+                respuesta_contenido = contenido;
+                pthread_mutex_unlock(&mutex_rta);
+                sem_post(&sem_respuesta);
+                break;
+
+            case INST_FLUSH:
+                pthread_mutex_lock(&mutex_persistencia);
+                int rta_flush = recibir_entero(socket_storage);
+                if(paginas_a_persistir == 1 || rta_flush == 0) {
+                    pthread_mutex_lock(&mutex_rta);
+                    respuesta_memoria = rta_flush;
+                    pthread_mutex_unlock(&mutex_rta);
+                    sem_post(&sem_respuesta);
+                } else {
+                    paginas_a_persistir -= 1;
+                }
+                pthread_mutex_unlock(&mutex_persistencia);
+
+                break;
+
             default:
                 log_warning(LOGGER_WORKER, "Código de operación desconocido: %d en server STORAGE", cod);
                 break;
         }
 
     }
+}
+
+void manejo_respuesta(int socket) {
+    int rta = recibir_entero(socket);
+    pthread_mutex_lock(&mutex_rta);
+    respuesta_memoria = rta;
+    pthread_mutex_unlock(&mutex_rta);
+    sem_post(&sem_respuesta);
 }

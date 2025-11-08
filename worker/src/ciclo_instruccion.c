@@ -1,6 +1,7 @@
 #include "include/gestor.h"
 
 bool fin_query = false;
+int query_ejecutandose = -1;
 
 void ejecutar_ciclo_instruccion(t_query* query){
     while (1){
@@ -77,44 +78,96 @@ void execute(t_query* query, t_instruccion* inst) {
     switch(cod) {
         case CREATE:
             enviar_file_tag_storage(inst->file, inst->tag, INST_CREATE);
-            loguear_y_sumar_pc(query, inst);
+            sem_wait(&sem_respuesta);
+
+            manejar_fin_inst(query, inst);
+            liberar_instruccion(inst);
             break;
         case TRUNCATE:
             enviar_truncate(inst->file, inst->tag, atoi(inst->param1));
-            loguear_y_sumar_pc(query, inst);
+            sem_wait(&sem_respuesta);
+
+            manejar_fin_inst(query, inst);
+            liberar_instruccion(inst);
             break;
         case WRITE:
-            write_mem(inst->file, inst->tag, atoi(inst->param1), inst->param2);
-            loguear_y_sumar_pc(query, inst);
+            int rdo_write = write_mem(inst->file, inst->tag, atoi(inst->param1), inst->param2);
+            if(rdo_write == 0) {
+                fin_query = true;
+                enviar_query(query->id, ERROR_QUERY);
+            } else {
+                loguear_y_sumar_pc(query, inst);
+            }
+            liberar_instruccion(inst);
             break;
         case READ:
-            read_mem(inst->file, inst->tag, atoi(inst->param1), atoi(inst->param2));
-            loguear_y_sumar_pc(query, inst);
+            int rdo_read = read_mem(inst->file, inst->tag, atoi(inst->param1), atoi(inst->param2));
+            if(rdo_read == 0) {
+                fin_query = true;
+                enviar_query(query->id, ERROR_QUERY);
+            } else {
+                loguear_y_sumar_pc(query, inst);
+            }
+            liberar_instruccion(inst);
             break;
         case TAG:
             enviar_tag(inst->file, inst->tag, inst->param1);
-            loguear_y_sumar_pc(query, inst);
+            sem_wait(&sem_respuesta);
+
+            manejar_fin_inst(query, inst);
+            liberar_instruccion(inst);
             break;
         case COMMIT:
             enviar_file_tag_storage(inst->file, inst->tag, INST_COMMIT);
-            loguear_y_sumar_pc(query, inst);
+            sem_wait(&sem_respuesta);
+
+            manejar_fin_inst(query, inst);
+            liberar_instruccion(inst);
             break;
         case FLUSH:
-            flush(inst->file, inst->tag);
-            loguear_y_sumar_pc(query, inst);
+            pthread_mutex_lock(&mutex_persistencia);
+            int paginas_persistidas = flush(inst->file, inst->tag);
+            paginas_a_persistir = paginas_persistidas;
+            pthread_mutex_unlock(&mutex_persistencia);
+            sem_wait(&sem_respuesta);
+
+            manejar_fin_inst(query, inst);
+            liberar_instruccion(inst);
             break;
         case DELETE:
             enviar_file_tag_storage(inst->file, inst->tag, INST_DELETE);
-            loguear_y_sumar_pc(query, inst);
+            sem_wait(&sem_respuesta);
+
+            manejar_fin_inst(query, inst);
+            liberar_instruccion(inst);
             break;
         case END:
             enviar_query(query->id, FIN_QUERY);
             fin_query = true;
             loguear_y_sumar_pc(query, inst);
+            liberar_instruccion(inst);
             break;
         case ERR:
             log_error(LOGGER_WORKER, "Instrucción desconocida: %s", inst->nombre);
+            enviar_query(query->id, ERROR_QUERY);
+            fin_query = true;
+            liberar_instruccion(inst);
             break;
+    }
+}
+
+void manejar_fin_inst(t_query* query, t_instruccion* inst) {
+    pthread_mutex_lock(&mutex_rta);
+    int rta = respuesta_memoria;
+    respuesta_memoria = 0;
+    pthread_mutex_unlock(&mutex_rta);
+
+    if(rta == 1) {
+        loguear_y_sumar_pc(query, inst);
+    } else {
+        log_error(LOGGER_WORKER, "Error al realizar el %s en storage para la query %d", inst->nombre, query->id);
+        enviar_query(query->id, ERROR_QUERY);
+        fin_query = true;
     }
 }
 

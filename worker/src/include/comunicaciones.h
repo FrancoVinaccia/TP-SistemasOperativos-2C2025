@@ -6,6 +6,8 @@ void enviar_file_tag_storage(char*, char*, op_code);
 void enviar_truncate(char*, char*, int);
 void enviar_tag(char*, char*, char*);
 void enviar_query(uint32_t, op_code);
+void enviar_lectura_master(uint32_t, char*, char*, char*);
+void pedir_pagina_storage(char*, char*, int);
 
 t_query* recibir_query(int);
 t_query* deserializar_query(t_buffer*);
