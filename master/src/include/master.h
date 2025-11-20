@@ -56,6 +56,7 @@ typedef struct {
 	t_estado estado;
 	char* path;
     pthread_mutex_t mutex_query;
+    int cant_ejecuciones_actual;
 } t_query;
 
 typedef struct {
@@ -64,6 +65,10 @@ typedef struct {
     char* file;
     char* tag;
 } t_lectura;
+
+typedef struct {
+    uint32_t qid;
+} t_temporizador;
 
 void inicializar_config(char*);
 void iniciar_master();
