@@ -83,6 +83,7 @@ t_query* obtener_proceso_prioridades(){
 
 void ejecutar_query(t_worker* worker, t_query* query){
     query->estado = EXEC;
+    query->cant_ejecuciones_actual += 1;
 
     pthread_mutex_lock(&mutex_cola_exec);
     list_add(cola_exec, query);
@@ -212,15 +213,15 @@ void* ejecutar_temporizador(void* args) {
     t_temporizador* temp = (t_temporizador*) args;
 
     t_query* query = NULL;
-    pthread_mutex_lock(&cola_ready);
+    pthread_mutex_lock(&mutex_cola_ready);
     for(int i = 0; i < list_size(cola_ready); i++) {
         query = list_get(cola_ready, i);
         if(query->qid == temp->qid) {
-            pthread_mutex_unlock(&cola_ready);
+            pthread_mutex_unlock(&mutex_cola_ready);
             break;
         }
     }
-    pthread_mutex_unlock(&cola_ready);
+    pthread_mutex_unlock(&mutex_cola_ready);
 
     int cant_ejecuciones_al_entrar = query->cant_ejecuciones_actual;
 
@@ -228,7 +229,7 @@ void* ejecutar_temporizador(void* args) {
      usleep(TIEMPO_AGING * 1000);
 
         if(cant_ejecuciones_al_entrar == query->cant_ejecuciones_actual && query->estado == READY) {
-            query->prioridad-1;
+            query->prioridad-=1;
      }
      else{
           return NULL;

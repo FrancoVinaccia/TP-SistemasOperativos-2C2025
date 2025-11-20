@@ -12,5 +12,7 @@ t_query* buscar_query_x_id(uint32_t);
 
 t_query* query_menor_prioridad();
 t_query* query_menor_prioridad_exec();
+void empezar_temporizador_prioridad(uint32_t);
+void* ejecutar_temporizador(void*);
 
 #endif
