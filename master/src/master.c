@@ -199,10 +199,13 @@ void* procesar_conexion_query(void* void_args) {
                 query_nueva->socket = socket_cliente;
                 pthread_mutex_init(&query_nueva->mutex_query, NULL);
 
-
                 pthread_mutex_lock(&mutex_cola_ready);
                 list_add(cola_ready, query_nueva);
                 pthread_mutex_unlock(&mutex_cola_ready);
+
+                if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0){
+                    empezar_temporizador_prioridad(query_nueva->qid);
+                }
 
                 log_info(LOGGER_MASTER, GREEN "## Se conecta un Query Control para ejecutar la Query <%s> con prioridad <%d> - Id asignado: <%d>. Nivel multiprocesamiento <%d>", handshake->query, handshake->prioridad, query_nueva->qid, list_size(lista_workers));
 
