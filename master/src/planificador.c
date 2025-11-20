@@ -163,6 +163,8 @@ void intentar_mover_a_execute(){
             list_add(cola_ready, query_exec_menor_prioridad); // la agregamos a ready
             pthread_mutex_unlock(&mutex_cola_ready);
 
+            empezar_temporizador_prioridad(query_exec_menor_prioridad->qid);
+
             ejecutar_query(worker_menor_prioridad, query_ready_mayor_prioridad);
         }        
     }
@@ -189,5 +191,50 @@ t_query* buscar_query_x_id(uint32_t id) {
         }
     }
     pthread_mutex_unlock(&mutex_lista_queries);
+    return NULL;
+}
+
+void empezar_temporizador_prioridad (uint32_t qid){
+    pthread_t hilo_temporizador;
+
+    t_temporizador* temp = malloc(sizeof(t_temporizador));
+    temp->qid = qid;
+
+    if(pthread_create(&hilo_temporizador, NULL, ejecutar_temporizador,(void*)temp) != 0) {
+        log_error(LOGGER_MASTER, "Error al hacer el hilo temporizador");
+        return;
+    }
+
+    pthread_detach(hilo_temporizador);
+}
+
+void* ejecutar_temporizador(void* args) {
+    t_temporizador* temp = (t_temporizador*) args;
+
+    t_query* query = NULL;
+    pthread_mutex_lock(&cola_ready);
+    for(int i = 0; i < list_size(cola_ready); i++) {
+        query = list_get(cola_ready, i);
+        if(query->qid == temp->qid) {
+            pthread_mutex_unlock(&cola_ready);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&cola_ready);
+
+    int cant_ejecuciones_al_entrar = query->cant_ejecuciones_actual;
+
+    while(cant_ejecuciones_al_entrar == query->cant_ejecuciones_actual && query->estado == READY){
+     usleep(TIEMPO_AGING * 1000);
+
+        if(cant_ejecuciones_al_entrar == query->cant_ejecuciones_actual && query->estado == READY) {
+            query->prioridad-1;
+     }
+     else{
+          return NULL;
+        }
+    }
+
+    free(temp);
     return NULL;
 }
