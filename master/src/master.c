@@ -197,6 +197,7 @@ void* procesar_conexion_query(void* void_args) {
                 query_nueva->qid = asignar_qid();
                 query_nueva->pc = 0;
                 query_nueva->socket = socket_cliente;
+                query_nueva->cant_ejecuciones_actual = 0;
                 pthread_mutex_init(&query_nueva->mutex_query, NULL);
 
                 pthread_mutex_lock(&mutex_cola_ready);
