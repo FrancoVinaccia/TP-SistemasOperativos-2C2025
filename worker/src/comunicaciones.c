@@ -166,6 +166,39 @@ void pedir_pagina_storage(char* file, char* tag, int nro_pag) {
     eliminar_paquete(paquete);
 }
 
+void enviar_pagina_storage(char* file, char* tag, int nro_pag, char* contenido) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(INST_FLUSH);
+    uint32_t tam_file = strlen(file) + 1;
+    uint32_t tam_tag = strlen(tag) + 1;
+    uint32_t tam_contenido = strlen(contenido) + 1;
+
+    paquete->buffer->size = sizeof(uint32_t) * 3 + sizeof(int) + tam_file + tam_tag + tam_contenido;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int offset = 0;
+
+    memcpy(paquete->buffer->stream + offset, &tam_file, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + offset, file, tam_file);
+    offset += tam_file;
+
+    memcpy(paquete->buffer->stream + offset, &tam_tag, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + offset, tag, tam_tag);
+    offset += tam_tag;
+
+    memcpy(paquete->buffer->stream + offset, &nro_pag, sizeof(int));
+    offset += sizeof(int);
+
+    memcpy(paquete->buffer->stream + offset, &tam_contenido, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + offset, contenido, tam_contenido);
+
+    if (enviar_paquete(paquete, socket_storage) == -1) {
+        log_error(LOGGER_WORKER, "Error al enviar la pagina a Storage");
+    }
+    eliminar_paquete(paquete);
+}
+
 // RECIBO DE PAQUETES
 t_query* recibir_query(int socket) {
     t_paquete* paquete = recibir_paquete(socket);

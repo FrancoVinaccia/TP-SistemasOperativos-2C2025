@@ -36,7 +36,9 @@ t_instruccion* query_interpreter(t_query* query) {
             inst->param1 = calloc(1, 100);
             inst->param2 = calloc(1, 100);
             
-            sscanf(line, "%99s %99s:%99s %99s %99s", inst->nombre, inst->file, inst->tag, inst->param1, inst->param2);
+            // LÍNEA CORREGIDA PARA LEER File:Tag
+            sscanf(line, "%99s %99[^:]%*c%99s %99s %99s", inst->nombre, inst->file, inst->tag, inst->param1, inst->param2);
+            
             break; // Salir del bucle después de procesar la línea deseada
         }
         current_line++;
@@ -64,7 +66,7 @@ bool check_interrupt(uint32_t id) {
     if(hay_interrupcion) {
         hay_interrupcion = false;
         enviar_query(id, INT_QUERY);
-        return true
+        return true;
     } else if (fin_query) {
         fin_query = false;
         return true;

@@ -1,6 +1,7 @@
 #include "include/gestor.h"
 
 void iniciar_super(int tam_fs, int tam_bloque, char* dir) {
+    // TODO: En caso de que no este la carpeta, se cree
     char path[256];
     strcpy(path, "/home/utnso/");
     strcat(path, dir);

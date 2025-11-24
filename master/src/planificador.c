@@ -212,27 +212,38 @@ void empezar_temporizador_prioridad (uint32_t qid){
 void* ejecutar_temporizador(void* args) {
     t_temporizador* temp = (t_temporizador*) args;
 
-    t_query* query = NULL;
-    pthread_mutex_lock(&mutex_cola_ready);
-    for(int i = 0; i < list_size(cola_ready); i++) {
-        query = list_get(cola_ready, i);
-        if(query->qid == temp->qid) {
-            pthread_mutex_unlock(&mutex_cola_ready);
-            break;
-        }
+    // Obtener la query (Esta parte asume que la Query ya fue añadida a lista_queries)
+    t_query* query = buscar_query_x_id(temp->qid); 
+
+    if (query == NULL) { // Si la Query fue eliminada (por desconexión de QC), salimos
+        free(temp);
+        return NULL;
     }
-    pthread_mutex_unlock(&mutex_cola_ready);
 
     int cant_ejecuciones_al_entrar = query->cant_ejecuciones_actual;
 
-    while(cant_ejecuciones_al_entrar == query->cant_ejecuciones_actual && query->estado == READY){
-     usleep(TIEMPO_AGING * 1000);
+    // La Query debe estar en READY y no haber sido ejecutada (o desalojada y vuelta a READY)
+    while(cant_ejecuciones_al_entrar == query->cant_ejecuciones_actual && query->estado == READY) {
+        usleep(TIEMPO_AGING * 1000);
 
+        // Volvemos a chequear después del sleep
         if(cant_ejecuciones_al_entrar == query->cant_ejecuciones_actual && query->estado == READY) {
-            query->prioridad-=1;
-     }
-     else{
-          return NULL;
+            
+            pthread_mutex_lock(&query->mutex_query); // Proteger la prioridad
+            int prioridad_anterior = query->prioridad;
+            
+            if (query->prioridad > 0) { // Solo reducimos si la prioridad no es ya 0 (la más alta)
+                query->prioridad -= 1; 
+
+                // LOG OBLIGATORIO DE CAMBIO DE PRIORIDAD
+                log_info(LOGGER_MASTER, "##<%d> Cambio de prioridad: <%d> -> <%d>", 
+                         query->qid, prioridad_anterior, query->prioridad);
+            }
+            
+            pthread_mutex_unlock(&query->mutex_query);
+
+            // Intentar desalojo
+            intentar_mover_a_execute();
         }
     }
 

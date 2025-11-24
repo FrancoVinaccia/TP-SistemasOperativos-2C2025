@@ -26,7 +26,10 @@
 #include <math.h>
 #include <unistd.h>
 
-#define GREEN   "\x1b[32m"
+#define GREEN   "\x1b[32m" // Éxito
+#define BLUE    "\x1b[34m" // Info (A veces oscuro en fondo negro)
+#define MAGENTA "\x1b[35m" // Debug / Trazas
+#define CYAN    "\x1b[36m" // Debug / Datos
 
 /**
 * @brief Imprime un saludo por consola
@@ -102,5 +105,6 @@ uint32_t recibir_id(int socket);
 void enviar_respuesta(int, t_log*, op_code, int);
 void enviar_string(int, char*, op_code);
 char* recibir_string(int);
+t_list* string_to_array(char**);
 
 #endif //UTILS_HELLO_H_

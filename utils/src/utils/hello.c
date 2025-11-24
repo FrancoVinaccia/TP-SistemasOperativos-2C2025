@@ -310,3 +310,13 @@ char* recibir_string(int socket) {
 	eliminar_paquete(paquete);
 	return string;
 }
+
+t_list* string_to_array(char** array) {
+    t_list* lista_array_fijas = list_create();
+    for (int i = 0; array[i] != NULL; i++) {
+        int* tam = malloc(sizeof(int));
+        *tam = atoi(array[i]);
+        list_add(lista_array_fijas, tam);
+    }
+    return lista_array_fijas;
+}

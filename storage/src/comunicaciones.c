@@ -98,9 +98,18 @@ t_inst_tag* deserializar_tag(t_buffer* buffer) {
     memcpy(&tam_new_tag, stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
-    tag->new_tag = malloc(tam_new_tag);
-    memcpy(tag->new_tag, stream + offset, tam_new_tag);
-    offset += tam_new_tag;
+    char* temp_full_string = malloc(tam_new_tag);
+    memcpy(temp_full_string, stream + offset, tam_new_tag);
+    
+    char* separador = strchr(temp_full_string, ':');
+
+    if (separador != NULL) {
+        tag->new_tag = strdup(separador + 1); 
+    } else {
+        tag->new_tag = strdup(temp_full_string);
+    }
+
+    free(temp_full_string);
 
     return tag;
 }

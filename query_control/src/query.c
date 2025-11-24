@@ -16,16 +16,15 @@ int prioridad;
 
 int main(int argc, char* argv[]) {
 
-    if(argc != 4) {
-        printf("Uso: %s [archivo_config] [archivo_query] [prioridad]\n", argv[0]);
+    if(argc != 3) {
+        printf("Uso: %s [archivo_query] [prioridad]\n", argv[0]);
         return -1;
     }
 
-    char* config = argv[1];
-    query = argv[2];
-    prioridad = atoi(argv[3]);
+    query = argv[1];
+    prioridad = atoi(argv[2]);
 
-    inicializar_config(config);
+    inicializar_config("query");
     iniciar_conexiones();
 
     pthread_exit(NULL);

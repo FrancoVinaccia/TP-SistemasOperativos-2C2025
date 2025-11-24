@@ -256,7 +256,6 @@ void* procesar_conexion_worker(void* void_args) {
                 log_warning(LOGGER_STORAGE, "Código de operación desconocido: %d", cod);
                 break;
         }
-
     }
     return NULL;
 }

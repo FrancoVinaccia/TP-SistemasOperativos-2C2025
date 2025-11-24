@@ -22,9 +22,9 @@ int create_file_tag(char* file, char* tag) {
         return 0;
     }
 
-    fprintf(config , "TAMAÑO=0");
-    fprintf(config , "BLOCKS=[]");
-    fprintf(config , "ESTADO=WORK_IN_PROGRESS");
+    fprintf(config , "TAMAÑO=0\n");
+    fprintf(config , "BLOCKS=[]\n");
+    fprintf(config , "ESTADO=WORK_IN_PROGRESS\n");
 
     fclose(config);
 
@@ -77,8 +77,8 @@ int truncate_op(char* file, char* tag, int tamanio_nuevo) {
     
     // calcular la diferencia y ver si se agrandará el tamaño o se achicará 
     if(tamanio_nuevo > tamanio_actual){
-        log_info(LOGGER_STORAGE, "Truncate: Agrandando %s:%s a %d bytes", file, tag, tamanio_nuevo);
         int bloques_extra = bloques_nuevos - bloques_actuales;
+        log_info(LOGGER_STORAGE, "Truncate: Agrandando %s:%s a %d bytes, se agregan %d bloques extras", file, tag, tamanio_nuevo, bloques_extra);
         return agrandar_file_tag(s_tag, bloques_actuales, bloques_extra, tamanio_nuevo);
     } else if (tamanio_nuevo < tamanio_actual){
         log_info(LOGGER_STORAGE, "Truncate: Achicando %s:%s a %d bytes", file, tag, tamanio_nuevo);
@@ -120,26 +120,43 @@ int agrandar_file_tag(t_tag* tag, int bloques_actuales, int bloques_extra, int t
 }
 
 void agregar_bloques(t_config* config, int bloques_extras) {
-    char* bloques_actuales = config_get_string_value(config, "BLOCKS");
-    char* bloques_nuevos_str = strdup(bloques_actuales);
-
-    // Quitamos el corchete final
-    bloques_nuevos_str[strlen(bloques_nuevos_str) - 1] = '\0';
-
-    bool esta_vacio = strlen(bloques_nuevos_str) == 1;
-
-    for(int i=0; i < bloques_extras; i++) {
-        if(esta_vacio && i == 0) {
-            // Agrega sin poner comas
-            strcat(bloques_nuevos_str, "0");
-        } else {
-            // Agrega con comas
-            strcat(bloques_nuevos_str, ",0");
-        }
+    // Obtenemos el array actual para trabajarlo como lista de strings.
+    char** bloques_str_array = config_get_array_value(config, "BLOCKS");
+    
+    // Convertimos el array existente a una lista mutable.
+    t_list* lista_bloques = NULL;
+    if (bloques_str_array != NULL) {
+        lista_bloques = string_to_array(bloques_str_array); // Asume que tienes una función para convertir array a list
+        string_array_destroy(bloques_str_array);
+    } else {
+        lista_bloques = list_create();
     }
 
-    strcat(bloques_nuevos_str, "]");
+    // Agregamos los bloques extra ('0')
+    for(int i = 0; i < bloques_extras; i++) {
+        char* cero = string_itoa(0); // Crea un string "0"
+        list_add(lista_bloques, cero);
+    }
+    
+    // Reconstruimos el string final en formato [x,y,z]
+    char* bloques_nuevos_str = string_new();
+    string_append(&bloques_nuevos_str, "[");
+    
+    for (int i = 0; i < list_size(lista_bloques); i++) {
+        char* nro_bloque = list_get(lista_bloques, i);
+        string_append_with_format(&bloques_nuevos_str, "%s", nro_bloque);
+        
+        if (i < list_size(lista_bloques) - 1) {
+            string_append(&bloques_nuevos_str, ",");
+        }
+    }
+    string_append(&bloques_nuevos_str, "]");
+
+    // Guardamos el string final
     config_set_value(config, "BLOCKS", bloques_nuevos_str);
+    
+    // Limpieza
+    list_destroy_and_destroy_elements(lista_bloques, free);
     free(bloques_nuevos_str);
 }
 
@@ -246,11 +263,22 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido) {
     }
 
     // 2. Verificar que la página esté dentro de los límites (No supera al tamaño del bloque)
+    
+    // funcion anterior (no se si esta bien checkeado si la pag esta fuera de limite)
+   // int tamanio_actual = config_get_int_value(s_tag->config, "TAMAÑO");
+   // if (tamanio_actual >= strlen(contenido + 1)) {
+   //     log_error(LOGGER_STORAGE, "Escritura fuera de limite: %s:%s, Tamaño Contenido: %ld, Tamaño Bloque: %d", file, tag, strlen(contenido + 1), tamanio_actual);
+   //     return 0;
+   // }
+
     int tamanio_actual = config_get_int_value(s_tag->config, "TAMAÑO");
-    if (tamanio_actual >= strlen(contenido + 1)) {
-        log_error(LOGGER_STORAGE, "Escritura fuera de limite: %s:%s, Tamaño Contenido: %ld, Tamaño Bloque: %d", file, tag, strlen(contenido + 1), tamanio_actual);
+    int bloques_asignados = (tamanio_actual + TAM_BLOQUES - 1) / TAM_BLOQUES;
+    if (nro_pag >= bloques_asignados) {
+        log_error(LOGGER_STORAGE, "Lectura o escritura fuera de limite: %s:%s. Se intentó acceder a Pág %d, pero solo hay %d bloques lógicos.", 
+                 file, tag, nro_pag, bloques_asignados); 
         return 0;
     }
+
 
     // 3. Obtener el bloque físico actual
     char* bloques_str_con_corchetes = config_get_string_value(s_tag->config, "BLOCKS");
@@ -273,7 +301,7 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido) {
 
     // Decidimos si hacemos CoW.
     // Hacemos CoW si:
-    // a) El bloque actual es el bloque 0 (recién truncado, sin escritura previa) [cite: 386]
+    // a) El bloque actual es el bloque 0 (recién truncado, sin escritura previa)
     // b) El bloque actual tiene más de 2 links (1=physical_blocks, 1=este logical_blocks, >2=compartido)
     bool es_bloque_cero = (nro_bloque_fisico_actual == 0);
     
@@ -411,28 +439,33 @@ int tag(char* file, char* tag, char* tag_destino) {
         return 0;
     }
 
-    char path_tag_destino[512];
-    sprintf(path_tag_destino, "%s/files/%s/%s", PUNTO_MONTAJE, file, tag_destino);
+    char path_tag_destino[256];
+    // Usar snprintf
+    snprintf(path_tag_destino, sizeof(path_tag_destino), "%s/files/%s/%s", PUNTO_MONTAJE, file, tag_destino); 
     if (mkdir(path_tag_destino, 0755) == -1) {
         log_error(LOGGER_STORAGE, "TAG: Error al crear directorio %s", path_tag_destino);
         return 0;
     }
 
     char path_logical_destino[512];
-    sprintf(path_logical_destino, "%s/logical_blocks", path_tag_destino);
+    // CORREGIDO: Usar snprintf
+    snprintf(path_logical_destino, sizeof(path_logical_destino), "%s/logical_blocks", path_tag_destino);
     if (mkdir(path_logical_destino, 0755) == -1) {
         log_error(LOGGER_STORAGE, "TAG: Error al crear directorio %s", path_logical_destino);
         return 0;
     }
 
-    char path_meta_origen[512];
-    sprintf(path_meta_origen, "%s/metadata.config", s_tag->path_tag);
+    char path_meta_origen[500];
+    // CORREGIDO: Usar snprintf
+    snprintf(path_meta_origen, sizeof(path_meta_origen), "%s/metadata.config", s_tag->path_tag);
     
-    char path_meta_destino[512];
-    sprintf(path_meta_destino, "%s/metadata.config", path_tag_destino);
+    char path_meta_destino[500];
+    // CORREGIDO: Usar snprintf (Línea 443 original)
+    snprintf(path_meta_destino, sizeof(path_meta_destino), "%s/metadata.config", path_tag_destino);
 
     char command[1024];
-    sprintf(command, "cp %s %s", path_meta_origen, path_meta_destino);
+    // CORREGIDO: Usar snprintf (Línea 446 original)
+    snprintf(command, sizeof(command), "cp %s %s", path_meta_origen, path_meta_destino);
     system(command);
 
     char* bloques_str_con_corchetes = config_get_string_value(s_tag->config, "BLOCKS"); // "[2,3,4]"
@@ -444,10 +477,12 @@ int tag(char* file, char* tag, char* tag_destino) {
         int nro_bloque_fisico = atoi(bloques_str_array[i]);
         
         char path_bloque_fisico[512];
-        sprintf(path_bloque_fisico, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque_fisico);
+        // Usar snprintf
+        snprintf(path_bloque_fisico, sizeof(path_bloque_fisico), "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque_fisico);
         
-        char path_nuevo_link[512];
-        sprintf(path_nuevo_link, "%s/%06d.dat", path_logical_destino, i);
+        char path_nuevo_link[600];
+        // CORREGIDO: Usar snprintf (Línea 461 original)
+        snprintf(path_nuevo_link, sizeof(path_nuevo_link), "%s/%06d.dat", path_logical_destino, i);
 
         if (link(path_bloque_fisico, path_nuevo_link) == -1) {
             log_error(LOGGER_STORAGE, "TAG: Error al recrear hard link para bloque %d", i);
