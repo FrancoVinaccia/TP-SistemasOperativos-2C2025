@@ -9,9 +9,7 @@ void ejecutar_ciclo_instruccion(t_query* query){
         
         execute(query, instruccion);
 
-        getchar();
-
-        if(check_interrupt(query->id)) break;
+        if(check_interrupt(query->id, query->pc)) break;
     }
 }
 
@@ -64,10 +62,10 @@ t_inst string_to_inst(char* nombre) {
     return ERR;
 }
 
-bool check_interrupt(uint32_t id) {
+bool check_interrupt(uint32_t id, int pc) {
     if(hay_interrupcion) {
         hay_interrupcion = false;
-        enviar_query(id, INT_QUERY);
+        enviar_query_interrupt(id, pc);
         return true;
     } else if (fin_query) {
         fin_query = false;

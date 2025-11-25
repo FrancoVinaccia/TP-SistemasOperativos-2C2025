@@ -34,6 +34,9 @@ extern t_list* lista_workers;
 
 extern pthread_mutex_t mutex_lista_queries;
 extern pthread_mutex_t mutex_lista_workers;
+extern pthread_mutex_t mutex_interrupcion;
+
+extern sem_t sem_interrupcion;
 
 typedef struct {
     char* query;
@@ -58,6 +61,11 @@ typedef struct {
     pthread_mutex_t mutex_query;
     int cant_ejecuciones_actual;
 } t_query;
+
+typedef struct {
+    uint32_t qid;
+    int pc;
+} t_query_desalojada;
 
 typedef struct {
     char* contenido;

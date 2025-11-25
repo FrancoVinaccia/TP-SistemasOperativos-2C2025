@@ -110,6 +110,23 @@ void enviar_query(uint32_t id, op_code codigo) {
     eliminar_paquete(paquete);
 }
 
+void enviar_query_interrupt(uint32_t id, int pc) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(INT_QUERY);
+    paquete->buffer->size = sizeof(uint32_t) + sizeof(int);
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    int offset = 0;
+
+    memcpy(paquete->buffer->stream, &id, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    memcpy(paquete->buffer->stream + offset, &pc, sizeof(int));
+
+    if (enviar_paquete(paquete, socket_master) == -1) {
+        log_error(LOGGER_WORKER, "Error al enviar la query desalojada a Master");
+    }
+    eliminar_paquete(paquete);
+}
+
 void enviar_lectura_master(uint32_t id, char* file, char* tag, char* contenido) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(LECTURA);
     uint32_t tam_file = strlen(file) + 1;

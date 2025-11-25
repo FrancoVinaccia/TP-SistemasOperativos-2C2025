@@ -33,6 +33,9 @@ t_list* lista_workers;
 
 pthread_mutex_t mutex_lista_queries;
 pthread_mutex_t mutex_lista_workers;
+pthread_mutex_t mutex_interrupcion;
+
+sem_t sem_interrupcion;
 
 int main(int argc, char* argv[]) {
 
@@ -84,6 +87,9 @@ void iniciar_master() {
 
     pthread_mutex_init(&mutex_lista_queries, NULL);
     pthread_mutex_init(&mutex_lista_workers, NULL);
+    pthread_mutex_init(&mutex_interrupcion, NULL);
+
+    sem_init(&sem_interrupcion, 0, 0);
 }
 
 void iniciar_conexiones() {
@@ -182,10 +188,22 @@ void* procesar_conexion_query(void* void_args) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             if(master_terminado) break;
-            log_warning(LOGGER_MASTER, "CLIENTE DESCONECTADO");
+
+            // TODO: Revisar si esta ejecuatandose, en dicho caso, se debe desalojar y termianar
+            for (int i = 0; i < list_size(lista_queries); i++){
+                t_query* desc = list_get(lista_queries,i);
+                if(desc->socket == socket_cliente){
+                    list_remove(lista_queries,i);
+                    pthread_mutex_lock(&desc->mutex_query);
+                    desc->estado = EXIT;
+                    pthread_mutex_unlock(&desc->mutex_query);
+                    enviar_finalizacion_query(desc->socket, 0);
+                    log_info(LOGGER_MASTER, CYAN "## Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>", desc->qid, desc->prioridad, list_size(lista_queries));
+                }
+            }
             break;
         }
-//👽​
+
         switch(cod) {
             case HANDSHAKE_QUERY:
                 t_handshake_query* handshake = recibir_handshake_query(socket_cliente);
@@ -250,7 +268,7 @@ void* procesar_conexion_worker(void* void_args) {
                 if (act->socket == socket_cliente){
                     worker_desconectado = act; //identifico el worker desconectado
                     list_remove(lista_workers, i); // lo elimino de la lista de workers
-                    log_info(LOGGER_MASTER,"## Se desconecta el Worker <%d> - Se finaliza la Query <%d> - Cantidad total de Workers: <%d>", worker_desconectado->id, worker_desconectado->qid_ejecutando, list_size(lista_workers));
+                    log_info(LOGGER_MASTER, CYAN "## Se desconecta el Worker <%d> - Se finaliza la Query <%d> - Cantidad total de Workers: <%d>", worker_desconectado->id, worker_desconectado->qid_ejecutando, list_size(lista_workers));
                     break;
                 }
             }
@@ -260,19 +278,17 @@ void* procesar_conexion_worker(void* void_args) {
             if(!worker_desconectado->libre){ // si tiene query ejecutando la finalizo y aviso a qc
                 for (int i = 0; i<list_size(cola_exec); i++){
                     t_query* act = list_get(cola_exec,i);
-                    if(worker_desconectado->qid_ejecutando == act->qid){
+                    if(worker_desconectado->qid_ejecutando == act->qid) {
                         list_remove(cola_exec,i);
                         pthread_mutex_lock(&act->mutex_query);
                         act->estado = EXIT;
                         pthread_mutex_unlock(&act->mutex_query);
                         enviar_finalizacion_query(act->socket, 0);
-                        log_info(LOGGER_MASTER,"## Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>", act->qid, act->prioridad, list_size(lista_queries));
                     }
                 }
             }
             pthread_mutex_unlock(&mutex_cola_exec);
             
-            // es necesario llamar a esta funcion??? yo creo q si
             intentar_mover_a_execute();
             break;
         }
@@ -330,6 +346,19 @@ void* procesar_conexion_worker(void* void_args) {
 
                 query_finalizada->estado = EXIT;
                 enviar_finalizacion_query(query_finalizada->socket, 1);
+                break;
+
+            case INT_QUERY:
+                t_query_desalojada* desalojada = recibir_query_desalojada(socket_cliente);
+                for(int i=0; i < list_size(lista_queries); i++) {
+                    t_query* q = list_get(lista_queries, i);
+                    if(q->qid == desalojada->qid) {
+                        q->pc = desalojada->pc;
+                        sem_post(&sem_interrupcion);
+                    }
+                }
+                free(desalojada);
+
                 break;
 
             case LECTURA: //para cuando hagan el worker el read mem que lo mandan aca

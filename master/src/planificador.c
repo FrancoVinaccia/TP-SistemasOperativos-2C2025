@@ -1,7 +1,7 @@
 #include "include/gestor.h"
 
 bool verificar_colas() {
-    log_info(LOGGER_MASTER, "Hay %d procesos en cola_ready", list_size(cola_ready));
+    log_info(LOGGER_MASTER, "Hay %d queries en cola_ready", list_size(cola_ready));
     return list_size(cola_exec) == 0 && list_size(cola_ready) == 0;
 }
 
@@ -14,7 +14,7 @@ t_query* obtener_query_por_algoritmo() {
     return NULL;
 }
 
-t_query* obtener_proceso_fifo(){
+t_query* obtener_proceso_fifo() {
     pthread_mutex_lock(&mutex_cola_ready);
 
     if(list_size(cola_ready) == 0) {
@@ -28,8 +28,9 @@ t_query* obtener_proceso_fifo(){
 
     return query_obtenida;
 }
+
 t_query* query_menor_prioridad(){ //Obtiene la query con prioridad NUMERICA mas chica, o sea la de mas alta prioridad
-    t_query* query_prioritaria = list_get(cola_ready,0);
+    t_query* query_prioritaria = list_get(cola_ready, 0);
 
     //encontramos query de menor prioridad
     for (int i = 1; i < list_size(cola_ready); i++){
@@ -52,11 +53,26 @@ t_query* query_menor_prioridad(){ //Obtiene la query con prioridad NUMERICA mas 
 }
 
 t_query* query_menor_prioridad_exec(){ //Obtiene la query con prioridad NUMERICA mas grande, o sea la de mas baja prioridad
-    t_query* query_prioritaria = list_get(cola_exec,0);
+    t_query* query_prioritaria = list_get(cola_exec, 0);
 
     //encontramos query de menor prioridad
     for (int i = 1; i < list_size(cola_exec); i++){
         t_query* query_temp = list_get(cola_exec,i);
+
+        if(query_prioritaria->prioridad < query_temp->prioridad){
+            query_prioritaria = query_temp;
+        }
+    }
+
+    return query_prioritaria;
+}
+
+t_query* query_menor_prioridad_ready(){ //Obtiene la query con prioridad NUMERICA mas chica, o sea la de mas alta prioridad
+    t_query* query_prioritaria = list_get(cola_ready, 0);
+
+    //encontramos query de menor prioridad
+    for (int i = 1; i < list_size(cola_ready); i++){
+        t_query* query_temp = list_get(cola_ready,i);
 
         if(query_prioritaria->prioridad < query_temp->prioridad){
             query_prioritaria = query_temp;
@@ -93,6 +109,7 @@ void ejecutar_query(t_worker* worker, t_query* query){
     worker->libre = false;
 
     enviar_query_worker(worker->socket, query);
+    log_info(LOGGER_MASTER, GREEN "## Se envía la Query <%d> (<%d>) al Worker <%d>", query->qid, query->prioridad, worker->id);
 }
 
 void intentar_mover_a_execute(){
@@ -112,27 +129,28 @@ void intentar_mover_a_execute(){
             }
 
             t_query* query = obtener_query_por_algoritmo();
-
             ejecutar_query(worker, query);
 
-            pthread_mutex_unlock(&worker->mutex_worker); //raro
 
             encontro_worker_libre = true;
         }
+        pthread_mutex_unlock(&worker->mutex_worker);
     }
-    if(encontro_worker_libre){
+    if(encontro_worker_libre) {
         return;
-    } 
-    if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0){
-        
+    } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
+        pthread_mutex_lock(&mutex_interrupcion);
+        log_info(LOGGER_MASTER, CYAN "No hay workers libres, se trata de desalojar");
+
+        pthread_mutex_lock(&mutex_cola_exec);
         t_query* query_exec_menor_prioridad = query_menor_prioridad_exec(); //esta es la query de menor prioridad ejecutando
 
-        t_query* query_ready_mayor_prioridad = obtener_query_por_algoritmo(); // esta es la query esperando a ejecutar de mayor prioridad
+        t_query* query_ready_mayor_prioridad = query_menor_prioridad_ready(); // esta es la query esperando a ejecutar de mayor prioridad
+        pthread_mutex_unlock(&mutex_cola_exec);
 
         if(query_ready_mayor_prioridad->prioridad < query_exec_menor_prioridad->prioridad){ // entra aca si hay que desalojar
             // hay que encontrar el worker que esta ejecutando la query de menor prioridad
             t_worker* worker_menor_prioridad = NULL;
-            
             for(int i = 0; i < list_size(lista_workers); i++){
             
                 t_worker* worker_temp = list_get(lista_workers,i);
@@ -141,13 +159,9 @@ void intentar_mover_a_execute(){
                     break;        
                 }                
             }
-            //Aca deberiamos mandarle al worker que deje de ejecutar y despues le mandamos la nueva query
-            // esto iba en comunicaciones :P
-            t_paquete* paquete_desalojo = crear_paquete_con_codigo_de_operacion(INTERRUPCION);
-            if (enviar_paquete(paquete_desalojo, worker_menor_prioridad->socket) == -1) {
-                log_error(LOGGER_MASTER, "Error al enviar INTERRUPCION al WORKER");
-            }
-            eliminar_paquete(paquete_desalojo);
+
+            enviar_interrupcion(worker_menor_prioridad->socket);
+            sem_wait(&sem_interrupcion);
 
             query_exec_menor_prioridad->estado = READY; // cambiamos a ready la vieja
             pthread_mutex_lock(&mutex_cola_exec); 
@@ -167,7 +181,8 @@ void intentar_mover_a_execute(){
             empezar_temporizador_prioridad(query_exec_menor_prioridad->qid);
 
             ejecutar_query(worker_menor_prioridad, query_ready_mayor_prioridad);
-        }        
+        }
+        pthread_mutex_unlock(&mutex_interrupcion);
     }
     
 }
@@ -236,14 +251,17 @@ void* ejecutar_temporizador(void* args) {
                 query->prioridad -= 1; 
 
                 // LOG OBLIGATORIO DE CAMBIO DE PRIORIDAD
-                log_info(LOGGER_MASTER, "##<%d> Cambio de prioridad: <%d> -> <%d>", 
+                log_info(LOGGER_MASTER, "## <%d> Cambio de prioridad: <%d> -> <%d>", 
                          query->qid, prioridad_anterior, query->prioridad);
-            }
-            
-            pthread_mutex_unlock(&query->mutex_query);
+                
+                pthread_mutex_unlock(&query->mutex_query);
 
-            // Intentar desalojo
-            intentar_mover_a_execute();
+                intentar_mover_a_execute();
+
+            } else {
+                free(temp);
+                return NULL;
+            }
         }
     }
 

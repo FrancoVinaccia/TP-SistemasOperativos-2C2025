@@ -112,6 +112,18 @@ void enviar_lectura_qc(int socket, t_lectura* lectura) {
     eliminar_paquete(paquete);
 }
 
+void enviar_interrupcion(int socket) {
+    t_paquete* paquete = crear_paquete_con_codigo_de_operacion(INTERRUPCION);
+    paquete->buffer->size = 0;
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+
+    if (enviar_paquete(paquete, socket) == -1) {
+        log_error(LOGGER_MASTER, "Error al enviar la interrupcion al worker");
+    }
+
+    eliminar_paquete(paquete);
+}
+
 
 // RECIBO DE PAQUETES
 t_handshake_query* recibir_handshake_query(int socket) {
@@ -137,6 +149,26 @@ t_handshake_query* deserializar_handshake_query(t_buffer* buffer) {
     memcpy(&handshake->prioridad, stream + offset, sizeof(int));
 
     return handshake;
+}
+
+t_query_desalojada* recibir_query_desalojada(int socket) {
+    t_paquete* paquete = recibir_paquete(socket);
+    t_query_desalojada* handshake = deserializar_query_desalojada(paquete->buffer);
+    eliminar_paquete(paquete);
+    return handshake;
+}
+
+t_query_desalojada* deserializar_query_desalojada(t_buffer* buffer) {
+    void* stream = buffer->stream;
+    int offset = 0;
+    t_query_desalojada* query = malloc(sizeof(t_query_desalojada));
+
+    memcpy(&query->qid, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    memcpy(&query->pc, stream + offset, sizeof(int));
+
+    return query;
 }
 
 t_lectura* recibir_lectura(int socket) {

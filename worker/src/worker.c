@@ -141,6 +141,8 @@ void manejar_comu_master() {
                 break;
 
             case INTERRUPCION:
+                t_paquete* p = recibir_paquete(socket_master);
+                eliminar_paquete(p);
                 pthread_mutex_lock(&mutex_interrupcion);
                 hay_interrupcion = true;
                 pthread_mutex_unlock(&mutex_interrupcion);
