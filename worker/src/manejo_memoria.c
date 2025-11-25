@@ -90,7 +90,7 @@ int write_mem(char* file, char* tag, int base, char* contenido) {
     int size_contenido = strlen(contenido);
     int bytes_escritos = 0;
 
-    log_info(LOGGER_WORKER, "Iniciando WRITE para %s:%s en base %d, size %d", file, tag, base, size_contenido);
+    log_info(LOGGER_WORKER, MAGENTA "Iniciando WRITE para %s:%s en base %d, contenido %s, tamanio %d", file, tag, base, contenido, size_contenido);
 
     while (bytes_escritos < size_contenido) {
         int direccion_logica_actual = base + bytes_escritos;
@@ -105,7 +105,6 @@ int write_mem(char* file, char* tag, int base, char* contenido) {
         }
 
         // 2. Simular Retardo de Acceso a Memoria
-        log_warning(LOGGER_WORKER, "Accediendo a memoria (Frame %d). Esperando %d ms...", nro_frame, RETARDO_MEMORIA);
         usleep(RETARDO_MEMORIA * 1000);
 
         // 3. Calcular bytes a escribir en esta iteración
@@ -127,8 +126,8 @@ int write_mem(char* file, char* tag, int base, char* contenido) {
         frame->bit_modificado = 1; // <- Marcado como "dirty"
         frame->ultimo_acceso = time(NULL);
 
-        log_info(LOGGER_WORKER, "Query <%d>: Acción: <ESCRIBIR> Dirección Física: %p (Frame %d, Offset %d) - %d bytes escritos", 
-                 query_ejecutandose, direccion_fisica_destino, nro_frame, offset_en_pagina, bytes_a_escribir_ahora);
+        log_info(LOGGER_WORKER, "Query <%d>: Acción: <ESCRIBIR> Dirección Física: %p (Frame %d, Offset %d) - Valor: %.*s", 
+                 query_ejecutandose, direccion_fisica_destino, nro_frame, offset_en_pagina, bytes_a_escribir_ahora, (char*)direccion_fuente_contenido);
         
         bytes_escritos += bytes_a_escribir_ahora;
     }

@@ -233,7 +233,7 @@ void* procesar_conexion_worker(void* void_args) {
 
             case INST_FLUSH:
                 t_inst_flush* inst_flush = recibir_flush(socket_cliente);
-                int flush_result = flush_page(inst_flush->file, inst_flush->tag, inst_flush->nro_pag, inst_flush->contenido);
+                int flush_result = flush_page(inst_flush->file, inst_flush->tag, inst_flush->nro_pag, inst_flush->contenido, inst_flush->tam_contenido);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_FLUSH, flush_result);
 
                 free(inst_flush->file);

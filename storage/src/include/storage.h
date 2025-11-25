@@ -56,6 +56,7 @@ typedef struct {
     char* file;
     char* tag;
     int nro_pag;
+    int tam_contenido;
     char* contenido;
 } t_inst_flush;
 

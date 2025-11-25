@@ -110,7 +110,7 @@ void crear_archivos_bloques() {
 
 void crear_initial_file() {
     // 1. Crear el directorio para el archivo initial_file
-    char file_dir[256];
+    char file_dir[128];
     sprintf(file_dir, "%s/files/initial_file", PUNTO_MONTAJE);
     if (mkdir(file_dir, 0755) == -1) {
         perror("Error al crear directorio initial_file");
@@ -125,7 +125,7 @@ void crear_initial_file() {
         exit(EXIT_FAILURE);
     }
 
-    char tag_logical[256];
+    char tag_logical[512];
     sprintf(tag_logical, "%s/logical_blocks", tag_dir);
     if (mkdir(tag_logical, 0755) == -1) {
         perror("Error al crear directorio logical_blocks");
@@ -133,7 +133,7 @@ void crear_initial_file() {
     }
     
     // 3. Crear el archivo de metadatos del tag
-    char metadata_path[256];
+    char metadata_path[512];
     strcpy(metadata_path, tag_dir);
     strcat(metadata_path, "/metadata.config");
     
@@ -183,7 +183,7 @@ void crear_initial_file() {
     config_destroy(hash_index_config);
 
     // 6. Haces el hard_link del bloque logico 0 al fisico 0
-    char path_logical_0[512];
+    char path_logical_0[600];
     sprintf(path_logical_0, "%s/%06d.dat", tag_logical, 0);
 
     if(link(block_path, path_logical_0) == -1) {

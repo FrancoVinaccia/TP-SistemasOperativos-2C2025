@@ -9,6 +9,8 @@ void ejecutar_ciclo_instruccion(t_query* query){
         
         execute(query, instruccion);
 
+        getchar();
+
         if(check_interrupt(query->id)) break;
     }
 }
@@ -129,11 +131,13 @@ void execute(t_query* query, t_instruccion* inst) {
         case FLUSH:
             pthread_mutex_lock(&mutex_persistencia);
             int paginas_persistidas = flush(inst->file, inst->tag);
-            paginas_a_persistir = paginas_persistidas;
-            pthread_mutex_unlock(&mutex_persistencia);
-            sem_wait(&sem_respuesta);
+            if(paginas_persistidas != 0) {
+                paginas_a_persistir = paginas_persistidas;
+                pthread_mutex_unlock(&mutex_persistencia);
+                sem_wait(&sem_respuesta);
 
-            manejar_fin_inst(query, inst);
+                manejar_fin_inst(query, inst);
+            }
             liberar_instruccion(inst);
             break;
         case DELETE:

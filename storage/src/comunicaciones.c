@@ -145,13 +145,12 @@ t_inst_flush* deserializar_flush(t_buffer* buffer) {
     memcpy(&flush->nro_pag, stream + offset, sizeof(int));
     offset += sizeof(int);
 
-    uint32_t tam_contenido;
-    memcpy(&tam_contenido, stream + offset, sizeof(uint32_t));
+    memcpy(&flush->tam_contenido, stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
-    flush->contenido = malloc(tam_contenido);
-    memcpy(flush->contenido, stream + offset, tam_contenido);
-    offset += tam_contenido;
+    flush->contenido = malloc(flush->tam_contenido);
+    memcpy(flush->contenido, stream + offset, flush->tam_contenido);
+    offset += flush->tam_contenido;
 
     return flush;
 }
