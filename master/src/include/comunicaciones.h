@@ -4,7 +4,7 @@
 void enviar_query_worker(int, t_query*);
 void enviar_finalizacion_query(int, int);
 void enviar_lectura_qc(int , t_lectura*);
-void enviar_interrupcion(int);
+void enviar_interrupcion(int, uint32_t);
 
 t_handshake_query* recibir_handshake_query(int);
 t_handshake_query* deserializar_handshake_query(t_buffer*);

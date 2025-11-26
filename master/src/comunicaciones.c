@@ -112,14 +112,17 @@ void enviar_lectura_qc(int socket, t_lectura* lectura) {
     eliminar_paquete(paquete);
 }
 
-void enviar_interrupcion(int socket) {
+void enviar_interrupcion(int socket, uint32_t qid) {
     t_paquete* paquete = crear_paquete_con_codigo_de_operacion(INTERRUPCION);
-    paquete->buffer->size = 0;
+    paquete->buffer->size = sizeof(uint32_t);
     paquete->buffer->stream = malloc(paquete->buffer->size);
+
+    memcpy(paquete->buffer->stream, &qid, sizeof(uint32_t));
 
     if (enviar_paquete(paquete, socket) == -1) {
         log_error(LOGGER_MASTER, "Error al enviar la interrupcion al worker");
     }
+    log_info(LOGGER_MASTER, MAGENTA "Interrupcion enviada al worker");
 
     eliminar_paquete(paquete);
 }

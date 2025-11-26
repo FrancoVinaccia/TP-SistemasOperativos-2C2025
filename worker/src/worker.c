@@ -56,8 +56,8 @@ void inicializar_config(char* arg) {
     strcat(config_path, arg);
     strcat(config_path, ".config");
 
-    LOGGER_WORKER = iniciar_logger("query.log", "QUERY");
-    CONFIG_WORKER = iniciar_config(config_path, "QUERY");
+    LOGGER_WORKER = iniciar_logger("worker.log", "WORKER");
+    CONFIG_WORKER = iniciar_config(config_path, "WORKER");
 
     IP_MASTER = config_get_string_value(CONFIG_WORKER, "IP_MASTER");
     PUERTO_MASTER = config_get_string_value(CONFIG_WORKER, "PUERTO_MASTER");
@@ -141,8 +141,9 @@ void manejar_comu_master() {
                 break;
 
             case INTERRUPCION:
-                t_paquete* p = recibir_paquete(socket_master);
-                eliminar_paquete(p);
+                log_info(LOGGER_WORKER, BLUE "INTERRUPCION recibida");
+                uint32_t qid = recibir_id(socket_master);
+                log_info(LOGGER_WORKER, BLUE "INTERRUPCION recibida para la query <%d>", qid);
                 pthread_mutex_lock(&mutex_interrupcion);
                 hay_interrupcion = true;
                 pthread_mutex_unlock(&mutex_interrupcion);

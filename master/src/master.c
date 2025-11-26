@@ -242,8 +242,8 @@ void* procesar_conexion_query(void* void_args) {
                 if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
                     if(inicio_master) {
                         sem_wait(&sem_inicio);
-                    }
-                    if(!hay_workers_libres()) {
+                        empezar_temporizador_prioridad(query_nueva->qid);
+                    } else if(!hay_workers_libres()) {
                         empezar_temporizador_prioridad(query_nueva->qid);
                     } else {
                         intentar_mover_a_execute();

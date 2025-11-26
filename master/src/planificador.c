@@ -172,17 +172,19 @@ void intentar_mover_a_execute(){
 
         if(query_ready_mayor_prioridad->prioridad < query_exec_menor_prioridad->prioridad){ // entra aca si hay que desalojar
             // hay que encontrar el worker que esta ejecutando la query de menor prioridad
+            log_info(LOGGER_MASTER, MAGENTA "Se va a desalojar la query <%d> con prioridad <%d>", query_exec_menor_prioridad->qid, query_exec_menor_prioridad->prioridad);
             t_worker* worker_menor_prioridad = NULL;
             for(int i = 0; i < list_size(lista_workers); i++){
             
-                t_worker* worker_temp = list_get(lista_workers,i);
+                t_worker* worker_temp = list_get(lista_workers, i);
                 if(worker_temp->qid_ejecutando == query_exec_menor_prioridad->qid){
                     worker_menor_prioridad = worker_temp;
                     break;        
                 }                
             }
 
-            enviar_interrupcion(worker_menor_prioridad->socket);
+            log_info(LOGGER_MASTER, MAGENTA "Se envía interrupción al worker <%d> que ejecuta la query <%d>", worker_menor_prioridad->id, query_exec_menor_prioridad->qid);
+            enviar_interrupcion(worker_menor_prioridad->socket, query_exec_menor_prioridad->qid);
             sem_wait(&sem_interrupcion);
 
             query_exec_menor_prioridad->estado = READY; // cambiamos a ready la vieja
