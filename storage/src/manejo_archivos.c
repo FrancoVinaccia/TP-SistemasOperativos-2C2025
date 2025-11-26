@@ -195,6 +195,7 @@ void crear_initial_file() {
 }
 
 int buscar_bloque_libre() {
+    pthread_mutex_lock(&mutex_bitmap);
     char path[256];
     strcpy(path, PUNTO_MONTAJE);
     strcat(path, "/bitmap.bin");
@@ -237,7 +238,7 @@ int buscar_bloque_libre() {
 
             // Lo marcamos como ocupado (1) usando la función que ya existe
             marcar_bloque_en_bitmap(i, 1);
-            
+            pthread_mutex_unlock(&mutex_bitmap);
             // Devolvemos el número de bloque encontrado
             return i;
         }
@@ -246,6 +247,7 @@ int buscar_bloque_libre() {
     // Si salimos del loop, es porque está todo lleno
     free(buffer);
     log_error(LOGGER_STORAGE, "Espacio Insuficiente! No se encontraron bloques libres en el bitmap.");
+    pthread_mutex_unlock(&mutex_bitmap);
     return -1; // -1 indica "Espacio Insuficiente"
 }
 

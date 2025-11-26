@@ -23,6 +23,9 @@ extern bool storage_terminado;
 
 extern t_list* lista_files;
 
+extern pthread_mutex_t mutex_bitmap;
+extern pthread_mutex_t mutex_lista_files;
+
 typedef struct {
     char* file;
     t_list* tags;

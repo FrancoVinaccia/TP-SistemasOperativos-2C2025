@@ -35,7 +35,17 @@ int create_file_tag(char* file, char* tag) {
         return 0;
     }
 
-    t_file* f = buscar_file(file);
+    pthread_mutex_lock(&mutex_lista_files);
+    
+    t_file* f = NULL;
+    for(int i=0; i < list_size(lista_files); i++) {
+        t_file* aux = list_get(lista_files, i);
+        if(strcmp(file, aux->file) == 0) {
+            f = aux;
+            break;
+        }
+    }
+
     if(f == NULL) {
         f = malloc(sizeof(t_file));
         f->file = strdup(file);
@@ -49,6 +59,8 @@ int create_file_tag(char* file, char* tag) {
     t->path_logical = strdup(path_logical);
     t->config = iniciar_config(path_config, "METADATA");
     list_add(f->tags, t);
+
+    pthread_mutex_unlock(&mutex_lista_files);
 
     return 1;
 }
@@ -730,13 +742,19 @@ int delete(char* file, char* tag) {
 } 
 
 t_file* buscar_file(char* file) {
+    t_file* resultado = NULL;
+    
+    pthread_mutex_lock(&mutex_lista_files); 
     for(int i=0; i < list_size(lista_files); i++) {
         t_file* ft = list_get(lista_files, i);
         if(strcmp(file, ft->file) == 0) {
-            return ft;
+            resultado = ft;
+            break;
         }
     }
-    return NULL;
+    pthread_mutex_unlock(&mutex_lista_files); 
+    
+    return resultado;
 }
 
 t_tag* buscar_tag(t_list* tags, char* tag) {

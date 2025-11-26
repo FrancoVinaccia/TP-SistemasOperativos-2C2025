@@ -23,6 +23,10 @@ bool storage_terminado = false;
 
 t_list* lista_files;
 
+
+pthread_mutex_t mutex_bitmap;
+pthread_mutex_t mutex_lista_files;
+
 int main(int argc, char* argv[]) {
 
     if(strcmp(argv[1], "SUPER") == 0) {
@@ -79,12 +83,15 @@ void inicializar_config(char* arg) {
 }
 
 void iniciar_storage() {
+    // Inicializamos los semáforos
+    pthread_mutex_init(&mutex_bitmap, NULL);
+    pthread_mutex_init(&mutex_lista_files, NULL);
+
     if(FRESH_START) {
         log_info(LOGGER_STORAGE, "Iniciando Storage en Fresh Start...");
         iniciar_fresh_start();
     } else {
         log_info(LOGGER_STORAGE, "Iniciando Storage en modo normal...");
-        // TODO
     }
 
     lista_files = list_create();
