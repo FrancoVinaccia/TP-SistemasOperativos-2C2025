@@ -88,5 +88,6 @@ void manejar_comu_master();
 void manejar_comu_storage();
 void manejo_respuesta(int);
 void* ejecutar_rutina_query(void*);
+void terminar_worker();
 
 #endif //WORKER_H_

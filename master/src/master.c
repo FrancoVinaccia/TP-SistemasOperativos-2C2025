@@ -208,6 +208,9 @@ void* procesar_conexion_query(void* void_args) {
                     pthread_mutex_unlock(&desc->mutex_query);
                     enviar_finalizacion_query(desc->socket, 0);
                     log_info(LOGGER_MASTER, CYAN "## Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>", desc->qid, desc->prioridad, list_size(lista_queries));
+                    if(verificar_colas()) {
+                        terminar_master();
+                    }
                 }
             }
             break;

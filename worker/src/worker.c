@@ -133,7 +133,7 @@ void manejar_comu_master() {
     while (1) {
         ssize_t bytes_recibidos = recv(socket_master, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
-            log_error(LOGGER_WORKER, "CLIENTE DESCONECTADO");
+            terminar_worker();
             break;
         }
 
@@ -246,4 +246,10 @@ void manejo_respuesta(int socket) {
     respuesta_memoria = rta;
     pthread_mutex_unlock(&mutex_rta);
     sem_post(&sem_respuesta);
+}
+
+void terminar_worker() {
+    log_info(LOGGER_WORKER, "Terminando el Worker...");
+    // TODO: Agregar limpieza de recursos y cierre de conexiones
+    exit(EXIT_SUCCESS);
 }

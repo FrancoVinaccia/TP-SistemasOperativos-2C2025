@@ -20,6 +20,7 @@ int socket_worker;
 pthread_t hilo_server_worker;
 
 bool storage_terminado = false;
+int cant_workers = 0;
 
 t_list* lista_files;
 
@@ -173,8 +174,8 @@ void* procesar_conexion_worker(void* void_args) {
     while(1) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
-            if(storage_terminado) break;
-            log_warning(LOGGER_STORAGE, "CLIENTE DESCONECTADO");
+            cant_workers--;
+            if(cant_workers == 0 || storage_terminado) terminar_storage();
             break;
         }
 
@@ -183,6 +184,7 @@ void* procesar_conexion_worker(void* void_args) {
         switch(cod) {
             case HANDSHAKE_WORKER:
                 log_info(LOGGER_STORAGE, "HANDSHAKE_WORKER recibido");
+                cant_workers++;
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, HANDSHAKE_STORAGE, TAM_BLOQUES);
                 break;
                 
@@ -265,4 +267,10 @@ void* procesar_conexion_worker(void* void_args) {
         }
     }
     return NULL;
+}
+
+void terminar_storage() {
+    log_info(LOGGER_STORAGE, "Terminando el Storage...");
+    // TODO: Agregar limpieza de recursos y cierre de conexiones
+    exit(EXIT_SUCCESS);
 }

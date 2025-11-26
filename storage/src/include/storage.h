@@ -21,6 +21,8 @@ extern pthread_t hilo_server_worker;
 
 extern bool storage_terminado;
 
+extern int cant_workers;
+
 extern t_list* lista_files;
 
 extern pthread_mutex_t mutex_bitmap;
@@ -75,5 +77,6 @@ void iniciar_conexiones();
 void* escuchar_worker();
 int server_escuchar(char *server_name, int server_socket);
 void* procesar_conexion_worker(void* void_args);
+void terminar_storage();
 
 #endif //STORAGE_H_

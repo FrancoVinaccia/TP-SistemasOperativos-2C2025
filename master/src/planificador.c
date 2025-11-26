@@ -1,7 +1,6 @@
 #include "include/gestor.h"
 
 bool verificar_colas() {
-    log_info(LOGGER_MASTER, "Hay %d queries en cola_ready", list_size(cola_ready));
     return list_size(cola_exec) == 0 && list_size(cola_ready) == 0;
 }
 
