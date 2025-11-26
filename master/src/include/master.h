@@ -20,6 +20,7 @@ extern pthread_t hilo_server_query;
 extern pthread_t hilo_server_worker;
 
 extern bool master_terminado;
+extern bool inicio_master;
 
 extern t_list* cola_ready;
 extern t_list* cola_exec;
@@ -37,6 +38,7 @@ extern pthread_mutex_t mutex_lista_workers;
 extern pthread_mutex_t mutex_interrupcion;
 
 extern sem_t sem_interrupcion;
+extern sem_t sem_inicio;
 
 typedef struct {
     char* query;

@@ -2,6 +2,8 @@
 #define PLANIFICADORH
 
 bool verificar_colas();
+bool hay_workers_libres();
+t_worker* obtener_worker_qid(uint32_t);
 t_query* obtener_query_por_algoritmo();
 t_query* obtener_proceso_fifo();
 t_query* obtener_proceso_prioridades();

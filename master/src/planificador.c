@@ -5,6 +5,28 @@ bool verificar_colas() {
     return list_size(cola_exec) == 0 && list_size(cola_ready) == 0;
 }
 
+bool hay_workers_libres() {
+    for(int i = 0; i < list_size(lista_workers); i++) {
+        t_worker* worker = list_get(lista_workers, i);
+        if(worker->libre) {
+            return true;
+        }
+    }
+    return false;
+}
+
+t_worker* obtener_worker_qid(uint32_t qid) {
+    t_worker* w = NULL;
+    for(int i = 0; i < list_size(lista_workers); i++) {
+        t_worker* worker = list_get(lista_workers, i);
+        if(worker->qid_ejecutando == qid) {
+            w = worker;
+            break;
+        }
+    }
+    return w;
+}
+
 t_query* obtener_query_por_algoritmo() {
     if (strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {
         return obtener_proceso_fifo();
@@ -117,7 +139,7 @@ void intentar_mover_a_execute(){
     for(int i = 0; i < list_size(lista_workers); i++){
         t_worker* worker = list_get(lista_workers, i);
         pthread_mutex_lock(&worker->mutex_worker);
-        if (worker->libre){
+        if (worker->libre && list_size(cola_ready) > 0) {
 
             if(verificar_colas()) {
                 log_warning(LOGGER_MASTER, "No hay procesos en READY ni en EXECUTE"); 
@@ -138,7 +160,7 @@ void intentar_mover_a_execute(){
     }
     if(encontro_worker_libre) {
         return;
-    } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
+    } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0 && list_size(cola_ready) > 0) {
         pthread_mutex_lock(&mutex_interrupcion);
         log_info(LOGGER_MASTER, CYAN "No hay workers libres, se trata de desalojar");
 

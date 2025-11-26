@@ -24,6 +24,7 @@ pthread_mutex_t mutex_cola_ready;
 pthread_mutex_t mutex_cola_exec;
 
 bool master_terminado = false;
+bool inicio_master = true;
 
 t_list* cola_ready;
 t_list* cola_exec;
@@ -36,6 +37,7 @@ pthread_mutex_t mutex_lista_workers;
 pthread_mutex_t mutex_interrupcion;
 
 sem_t sem_interrupcion;
+sem_t sem_inicio;
 
 int main(int argc, char* argv[]) {
 
@@ -44,6 +46,8 @@ int main(int argc, char* argv[]) {
         return -1;
     }
 
+    signal(SIGPIPE, SIG_IGN);
+
     char* config = argv[1];
 
     inicializar_config(config);
@@ -51,6 +55,12 @@ int main(int argc, char* argv[]) {
     iniciar_master();
 
     getchar(); // Espera a que el usuario presione Enter para iniciar
+    if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
+        for(int i=0; i < list_size(lista_queries); i++) {
+            sem_post(&sem_inicio);
+        }
+        inicio_master = false;
+    }
     intentar_mover_a_execute();
 
     pthread_exit(NULL);
@@ -90,6 +100,7 @@ void iniciar_master() {
     pthread_mutex_init(&mutex_interrupcion, NULL);
 
     sem_init(&sem_interrupcion, 0, 0);
+    sem_init(&sem_inicio, 0, 0);
 }
 
 void iniciar_conexiones() {
@@ -189,11 +200,9 @@ void* procesar_conexion_query(void* void_args) {
         if (bytes_recibidos != sizeof(op_code)) {
             if(master_terminado) break;
 
-            // TODO: Revisar si esta ejecuatandose, en dicho caso, se debe desalojar y termianar
             for (int i = 0; i < list_size(lista_queries); i++){
                 t_query* desc = list_get(lista_queries,i);
                 if(desc->socket == socket_cliente){
-                    list_remove(lista_queries,i);
                     pthread_mutex_lock(&desc->mutex_query);
                     desc->estado = EXIT;
                     pthread_mutex_unlock(&desc->mutex_query);
@@ -222,10 +231,6 @@ void* procesar_conexion_query(void* void_args) {
                 list_add(cola_ready, query_nueva);
                 pthread_mutex_unlock(&mutex_cola_ready);
 
-                if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0){
-                    empezar_temporizador_prioridad(query_nueva->qid);
-                }
-
                 log_info(LOGGER_MASTER, GREEN "## Se conecta un Query Control para ejecutar la Query <%s> con prioridad <%d> - Id asignado: <%d>. Nivel multiprocesamiento <%d>", handshake->query, handshake->prioridad, query_nueva->qid, list_size(lista_workers));
 
                 enviar_handshake(socket_cliente, HANDSHAKE_MASTER);
@@ -233,6 +238,17 @@ void* procesar_conexion_query(void* void_args) {
                 pthread_mutex_lock(&mutex_lista_queries);
                 list_add(lista_queries, query_nueva);
                 pthread_mutex_unlock(&mutex_lista_queries);
+
+                if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
+                    if(inicio_master) {
+                        sem_wait(&sem_inicio);
+                    }
+                    if(!hay_workers_libres()) {
+                        empezar_temporizador_prioridad(query_nueva->qid);
+                    } else {
+                        intentar_mover_a_execute();
+                    }
+                }
 
                 free(handshake->query);
                 free(handshake);
@@ -257,16 +273,13 @@ void* procesar_conexion_worker(void* void_args) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             if(master_terminado) break;
-            log_warning(LOGGER_MASTER, "WORKER DESCONECTADO");
-            // AL DESCONECTARSE UN WORKER SE DEBE VER SI ESTE TIENE ALGUNA QUERY EJECUTANDO Y SI LA HAY SE DEBE FINALIZAR
 
-            //TODO: REVISAR SEMAFOROS :P
             t_worker* worker_desconectado = NULL;
             pthread_mutex_lock(&mutex_lista_workers);
             for(int i = 0; i<list_size(lista_workers); i++){
-                t_worker* act = list_get(lista_workers, i);
-                if (act->socket == socket_cliente){
-                    worker_desconectado = act; //identifico el worker desconectado
+                t_worker* w = list_get(lista_workers, i);
+                if (w->socket == socket_cliente){
+                    worker_desconectado = w; //identifico el worker desconectado
                     list_remove(lista_workers, i); // lo elimino de la lista de workers
                     log_info(LOGGER_MASTER, CYAN "## Se desconecta el Worker <%d> - Se finaliza la Query <%d> - Cantidad total de Workers: <%d>", worker_desconectado->id, worker_desconectado->qid_ejecutando, list_size(lista_workers));
                     break;
@@ -276,20 +289,23 @@ void* procesar_conexion_worker(void* void_args) {
 
             pthread_mutex_lock(&mutex_cola_exec);
             if(!worker_desconectado->libre){ // si tiene query ejecutando la finalizo y aviso a qc
-                for (int i = 0; i<list_size(cola_exec); i++){
-                    t_query* act = list_get(cola_exec,i);
-                    if(worker_desconectado->qid_ejecutando == act->qid) {
+                for (int i = 0; i < list_size(cola_exec); i++){
+                    t_query* q = list_get(cola_exec,i);
+                    if(worker_desconectado->qid_ejecutando == q->qid) {
                         list_remove(cola_exec,i);
-                        pthread_mutex_lock(&act->mutex_query);
-                        act->estado = EXIT;
-                        pthread_mutex_unlock(&act->mutex_query);
-                        enviar_finalizacion_query(act->socket, 0);
+                        pthread_mutex_lock(&q->mutex_query);
+                        q->estado = EXIT;
+                        pthread_mutex_unlock(&q->mutex_query);
+                        enviar_finalizacion_query(q->socket, 0);
+                        break;
                     }
                 }
             }
             pthread_mutex_unlock(&mutex_cola_exec);
-            
-            intentar_mover_a_execute();
+
+            if(list_size(lista_workers) == 0) {
+                terminar_master();
+            }
             break;
         }
 
@@ -353,12 +369,15 @@ void* procesar_conexion_worker(void* void_args) {
                 for(int i=0; i < list_size(lista_queries); i++) {
                     t_query* q = list_get(lista_queries, i);
                     if(q->qid == desalojada->qid) {
-                        q->pc = desalojada->pc;
-                        sem_post(&sem_interrupcion);
+                        if(q->estado == EXIT) {
+                            list_remove(lista_queries, i);
+                        } else {
+                            q->pc = desalojada->pc;
+                            sem_post(&sem_interrupcion);
+                        }
                     }
                 }
                 free(desalojada);
-
                 break;
 
             case LECTURA: //para cuando hagan el worker el read mem que lo mandan aca
@@ -452,5 +471,7 @@ void destruir_lectura(t_lectura* lec) {
 }
 
 void terminar_master(){ 
-    //TODO:
+    log_info(LOGGER_MASTER, "Terminando el Master...");
+    // TODO: Agregar limpieza de recursos y cierre de conexiones
+    exit(EXIT_SUCCESS);
 }
