@@ -327,7 +327,12 @@ int ejecutar_reemplazo() {
         log_info(LOGGER_WORKER, "Frame %d (página %d) está dirty. Flusheando a Storage...", 
                  victima_frame_idx, nro_pag_victima);
         
+        pthread_mutex_lock(&mutex_persistencia);
+        paginas_a_persistir = 1;
+        pthread_mutex_unlock(&mutex_persistencia);
+        
         flush_frame(frame_victima, nro_pag_victima, victima_frame_idx);
+        sem_wait(&sem_respuesta);
     }
 
     // Liberar la entrada de la tabla de páginas antigua

@@ -113,6 +113,21 @@ void* manejar_comunicaciones_storage() {
     return NULL; 
 }
 
+void* ejecutar_rutina_query(void* arg) {
+    t_query* query = (t_query*) arg;
+
+    query_ejecutandose = query->id;
+
+    ejecutar_ciclo_instruccion(query);
+
+    query_ejecutandose = -1;
+    
+    if(query->path) free(query->path);
+    free(query);
+
+    return NULL;
+}
+
 void manejar_comu_master() {
     op_code cod;
     while (1) {
@@ -131,22 +146,24 @@ void manejar_comu_master() {
 
                 log_info(LOGGER_WORKER, GREEN "## Query <%d>: Se recibe la Query. El path de operaciones es: <%s>", query->id, query->path);
 
-                query_ejecutandose = query->id;
-                ejecutar_ciclo_instruccion(query);
-                query_ejecutandose = -1;
-
-                log_info(LOGGER_WORKER, "Se termino el ciclo del query: %d", query->id);
-                free(query->path);
-                free(query);
+                pthread_t hilo_ejecucion;
+                if (pthread_create(&hilo_ejecucion, NULL, ejecutar_rutina_query, (void*)query) != 0) {
+                    log_error(LOGGER_WORKER, "Error al crear el hilo de ejecución para la query");
+                    free(query->path);
+                    free(query);
+                } else {
+                    pthread_detach(hilo_ejecucion); // Para que libere recursos al terminar solo
+                }
                 break;
 
             case INTERRUPCION:
-                log_info(LOGGER_WORKER, BLUE "INTERRUPCION recibida");
                 uint32_t qid = recibir_id(socket_master);
                 log_info(LOGGER_WORKER, BLUE "INTERRUPCION recibida para la query <%d>", qid);
-                pthread_mutex_lock(&mutex_interrupcion);
-                hay_interrupcion = true;
-                pthread_mutex_unlock(&mutex_interrupcion);
+                if(qid == query_ejecutandose) {
+                    pthread_mutex_lock(&mutex_interrupcion);
+                    hay_interrupcion = true;
+                    pthread_mutex_unlock(&mutex_interrupcion);
+                }
                 break;
 
             default:

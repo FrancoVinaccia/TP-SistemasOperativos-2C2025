@@ -122,7 +122,6 @@ void enviar_interrupcion(int socket, uint32_t qid) {
     if (enviar_paquete(paquete, socket) == -1) {
         log_error(LOGGER_MASTER, "Error al enviar la interrupcion al worker");
     }
-    log_info(LOGGER_MASTER, MAGENTA "Interrupcion enviada al worker");
 
     eliminar_paquete(paquete);
 }

@@ -362,6 +362,44 @@ void* procesar_conexion_worker(void* void_args) {
 
                 query_finalizada->estado = EXIT;
                 enviar_finalizacion_query(query_finalizada->socket, 1);
+
+                intentar_mover_a_execute();
+                break;
+
+            case ERROR_QUERY:
+                uint32_t id_rotada = recibir_id(socket_cliente);
+
+                t_worker* worker_rotado;
+                pthread_mutex_lock(&mutex_lista_workers);
+                for(int i = 0; i<list_size(lista_workers); i++){
+                    t_worker* act_rotado = list_get(lista_workers, i);
+                    if (act_rotado->qid_ejecutando == id_rotada){
+                        worker_rotado = act_rotado;
+                        break;
+                    }
+                }
+                pthread_mutex_unlock(&mutex_lista_workers);
+
+                pthread_mutex_lock(&worker_rotado->mutex_worker);
+                worker_rotado->libre = true;
+                pthread_mutex_unlock(&worker_rotado->mutex_worker);
+
+                t_query* query_rotada;
+                pthread_mutex_lock(&mutex_cola_exec);
+                for(int i = 0; i < list_size(cola_exec); i++){
+                    t_query* q_rot = list_get(cola_exec,i);
+                    if (q_rot->qid == id_rotada) {
+                        query_rotada = q_rot;
+                        list_remove(cola_exec,i);
+                        break;
+                    }
+                }
+                pthread_mutex_unlock(&mutex_cola_exec);
+
+                query_rotada->estado = EXIT;
+                enviar_finalizacion_query(query_rotada->socket, 0);
+
+                intentar_mover_a_execute();
                 break;
 
             case INT_QUERY:

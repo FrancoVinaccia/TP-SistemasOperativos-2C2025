@@ -166,7 +166,7 @@ void intentar_mover_a_execute(){
 
         pthread_mutex_lock(&mutex_cola_exec);
         t_query* query_exec_menor_prioridad = query_menor_prioridad_exec(); //esta es la query de menor prioridad ejecutando
-
+        
         t_query* query_ready_mayor_prioridad = query_menor_prioridad_ready(); // esta es la query esperando a ejecutar de mayor prioridad
         pthread_mutex_unlock(&mutex_cola_exec);
 
@@ -175,7 +175,6 @@ void intentar_mover_a_execute(){
             log_info(LOGGER_MASTER, MAGENTA "Se va a desalojar la query <%d> con prioridad <%d>", query_exec_menor_prioridad->qid, query_exec_menor_prioridad->prioridad);
             t_worker* worker_menor_prioridad = NULL;
             for(int i = 0; i < list_size(lista_workers); i++){
-            
                 t_worker* worker_temp = list_get(lista_workers, i);
                 if(worker_temp->qid_ejecutando == query_exec_menor_prioridad->qid){
                     worker_menor_prioridad = worker_temp;
@@ -183,7 +182,6 @@ void intentar_mover_a_execute(){
                 }                
             }
 
-            log_info(LOGGER_MASTER, MAGENTA "Se envía interrupción al worker <%d> que ejecuta la query <%d>", worker_menor_prioridad->id, query_exec_menor_prioridad->qid);
             enviar_interrupcion(worker_menor_prioridad->socket, query_exec_menor_prioridad->qid);
             sem_wait(&sem_interrupcion);
 
@@ -198,11 +196,23 @@ void intentar_mover_a_execute(){
             }
             pthread_mutex_unlock(&mutex_cola_exec);
 
+            log_info(LOGGER_MASTER, MAGENTA "PC de la query desalojada = <%d>", query_exec_menor_prioridad->pc);
+
             pthread_mutex_lock(&mutex_cola_ready);
-            list_add(cola_ready, query_exec_menor_prioridad); // la agregamos a ready
+            list_add(cola_ready, query_exec_menor_prioridad);
             pthread_mutex_unlock(&mutex_cola_ready);
 
             empezar_temporizador_prioridad(query_exec_menor_prioridad->qid);
+
+            pthread_mutex_lock(&mutex_cola_ready); 
+            for(int i = 0; i < list_size(cola_ready); i++){ // la sacamos de la cola exec
+                t_query* t = list_get(cola_ready,i);
+                if (query_ready_mayor_prioridad->qid == t->qid){
+                    list_remove(cola_ready, i);
+                    break;
+                }
+            }
+            pthread_mutex_unlock(&mutex_cola_ready);
 
             ejecutar_query(worker_menor_prioridad, query_ready_mayor_prioridad);
         }

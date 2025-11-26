@@ -66,9 +66,11 @@ bool check_interrupt(uint32_t id, int pc) {
     if(hay_interrupcion) {
         hay_interrupcion = false;
         enviar_query_interrupt(id, pc);
+        log_info(LOGGER_WORKER, BLUE "Llego una interrupcion para la query <%d>, se termina la ejecucion", id);
         return true;
     } else if (fin_query) {
         fin_query = false;
+        log_info(LOGGER_WORKER, GREEN "Se terminó la ejecución de la query <%d>", id);
         return true;
     }
 
@@ -135,6 +137,8 @@ void execute(t_query* query, t_instruccion* inst) {
                 sem_wait(&sem_respuesta);
 
                 manejar_fin_inst(query, inst);
+            } else {
+                loguear_y_sumar_pc(query, inst);
             }
             liberar_instruccion(inst);
             break;
