@@ -159,7 +159,7 @@ void intentar_mover_a_execute(){
     }
     if(encontro_worker_libre) {
         return;
-    } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0 && list_size(cola_ready) > 0) {
+    } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0 && list_size(cola_ready) > 0 && TIEMPO_AGING != 0) {
         pthread_mutex_lock(&mutex_interrupcion);
         log_info(LOGGER_MASTER, CYAN "No hay workers libres, se trata de desalojar");
 
@@ -169,8 +169,8 @@ void intentar_mover_a_execute(){
         t_query* query_ready_mayor_prioridad = query_menor_prioridad_ready(); // esta es la query esperando a ejecutar de mayor prioridad
         pthread_mutex_unlock(&mutex_cola_exec);
 
-        log_error(LOGGER_MASTER, "query que quiere entrar: <%d> su prioridad <%d>", query_ready_mayor_prioridad->qid, query_ready_mayor_prioridad->prioridad);
-        log_error(LOGGER_MASTER, "query en worker: <%d> su prioridad <%d>", query_exec_menor_prioridad->qid, query_exec_menor_prioridad->prioridad);
+        //log_error(LOGGER_MASTER, "query que quiere entrar: <%d> su prioridad <%d>", query_ready_mayor_prioridad->qid, query_ready_mayor_prioridad->prioridad);
+        //log_error(LOGGER_MASTER, "query en worker: <%d> su prioridad <%d>", query_exec_menor_prioridad->qid, query_exec_menor_prioridad->prioridad);
 
         if(query_ready_mayor_prioridad->prioridad < query_exec_menor_prioridad->prioridad){ // entra aca si hay que desalojar
             // hay que encontrar el worker que esta ejecutando la query de menor prioridad

@@ -245,7 +245,7 @@ void* procesar_conexion_query(void* void_args) {
                 list_add(lista_queries, query_nueva);
                 pthread_mutex_unlock(&mutex_lista_queries);
 
-                if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
+                if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0 && TIEMPO_AGING != 0) {
                     if(inicio_master) {
                         sem_wait(&sem_inicio);
                         empezar_temporizador_prioridad(query_nueva->qid);
