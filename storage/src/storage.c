@@ -30,11 +30,22 @@ pthread_mutex_t mutex_lista_files;
 
 int main(int argc, char* argv[]) {
 
-    if(strcmp(argv[1], "SUPER") == 0) {
-        if(argc != 5) {
-            printf("Uso: %s SUPER [tam_fs] [tam_bloque] [directorio]", argv[0]);
+    if(strcmp(argv[1], "IPS") == 0) {
+        if(argc != 6) {
+            printf("Uso: %s IPS [IP_STORAGE] [IP_MASTER] [IP_WORKER] [IP_QUERIES]", argv[0]);
+            return -1;
         }
-        iniciar_super(atoi(argv[2]), atoi(argv[3]), argv[4]);
+
+        escribir_ips(argv[2], argv[3], argv[4], argv[5]);
+
+        return 0;
+    }
+
+    if(strcmp(argv[1], "SUPER") == 0) {
+        if(argc != 4) {
+            printf("Uso: %s SUPER [tam_fs] [tam_bloque]", argv[0]);
+        }
+        iniciar_super(atoi(argv[2]), atoi(argv[3]), "storage");
 
         return 0;
     }
@@ -55,6 +66,21 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
+void escribir_ips(char* ip_storage, char* ip_master, char* ip_worker, char* ip_queries) {
+    FILE* archivo = fopen("../../utils/ips.config", "w");
+    if (archivo == NULL) {
+        perror("Error al abrir el archivo de configuración");
+        exit(EXIT_FAILURE);
+    }
+
+    fprintf(archivo, "IP_STORAGE=%s\n", ip_storage);
+    fprintf(archivo, "IP_MASTER=%s\n", ip_master);
+    fprintf(archivo, "IP_WORKER=%s\n", ip_worker);
+    fprintf(archivo, "IP_QUERIES=%s\n", ip_queries);
+
+    fclose(archivo);
+}
+
 void inicializar_config(char* arg) {
     char config_path[256];
     strcpy(config_path, "../configs/");
@@ -64,13 +90,16 @@ void inicializar_config(char* arg) {
     LOGGER_STORAGE = iniciar_logger("storage.log", "STORAGE");
     CONFIG_STORAGE = iniciar_config(config_path, "STORAGE");
 
+    t_config* CONFIG_PATH = iniciar_config(IPS_PATH, "IPS");
+
     PUERTO_ESCUCHA = config_get_string_value(CONFIG_STORAGE, "PUERTO_ESCUCHA");
     FRESH_START = strcmp(config_get_string_value(CONFIG_STORAGE, "FRESH_START"), "TRUE") == 0;
     PUNTO_MONTAJE = config_get_string_value(CONFIG_STORAGE, "PUNTO_MONTAJE");
     RETARDO_OPERACION = config_get_int_value(CONFIG_STORAGE, "RETARDO_OPERACION");
     RETARDO_ACCESO_BLOQUE = config_get_int_value(CONFIG_STORAGE, "RETARDO_ACCESO_BLOQUE");
     LOG_LEVEL = config_get_string_value(CONFIG_STORAGE, "LOG_LEVEL");
-    IP_STORAGE = config_get_string_value(CONFIG_STORAGE, "IP_MASTER");
+    
+    IP_STORAGE = config_get_string_value(CONFIG_PATH, "IP_STORAGE");
 
     char super_path[256];
     strcpy(super_path, PUNTO_MONTAJE);

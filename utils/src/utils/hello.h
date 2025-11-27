@@ -37,6 +37,8 @@
 * @return No devuelve nada
 */
 
+extern char* IPS_PATH;
+
 // Estructuras
 typedef struct {
     t_log *log;

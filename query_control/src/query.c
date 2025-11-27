@@ -41,9 +41,12 @@ void inicializar_config(char* arg) {
     LOGGER_QUERY = iniciar_logger("query.log", "QUERY");
     CONFIG_QUERY = iniciar_config(config_path, "QUERY");
 
-    IP_MASTER = config_get_string_value(CONFIG_QUERY, "IP_MASTER");
+    t_config* CONFIG_PATH = iniciar_config(IPS_PATH, "IPS");
+
     PUERTO_MASTER = config_get_string_value(CONFIG_QUERY, "PUERTO_MASTER");
     LOG_LEVEL = config_get_string_value(CONFIG_QUERY, "LOG_LEVEL");
+    
+    IP_MASTER = config_get_string_value(CONFIG_PATH, "IP_MASTER");
 }
 
 void iniciar_conexiones() {

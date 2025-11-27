@@ -1,5 +1,7 @@
 #include "../utils/hello.h"
 
+char* IPS_PATH = "../../utils/ips.config";
+
 void saludar(char* quien) {
     printf("Hola desde %s!!\n", quien);
 }

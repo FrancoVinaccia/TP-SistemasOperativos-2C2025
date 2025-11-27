@@ -1,13 +1,25 @@
 #include "include/gestor.h"
 
 void iniciar_super(int tam_fs, int tam_bloque, char* dir) {
-    // TODO: En caso de que no este la carpeta, se cree
-    char path[256];
-    strcpy(path, "/home/utnso/");
-    strcat(path, dir);
-    strcat(path, "/superblock.config");
+    char base_path[256];
+    char file_path[256];
+
+    strcpy(base_path, "/home/utnso/");
+    strcat(base_path, dir);
+
+    if (mkdir(base_path, 0777) == -1) {
+        // Si hubo error, verificamos si fue porque ya existía
+        if (errno != EEXIST) {
+            perror("Error al crear el directorio de montaje");
+            exit(EXIT_FAILURE);
+        }
+        // Si errno es EEXIST, significa que ya estaba creada, así que seguimos tranquilos.
+    }
+
+    strcpy(file_path, base_path);
+    strcat(file_path, "/superblock.config");
     
-    FILE* super = fopen(path, "w");
+    FILE* super = fopen(file_path, "w");
       if (super == NULL) {
         perror("Error al abrir el archivo super");
         exit(EXIT_FAILURE);
@@ -18,7 +30,7 @@ void iniciar_super(int tam_fs, int tam_bloque, char* dir) {
 
     fclose(super);
 
-    printf(GREEN "Superbloque creado en %s\n", path);
+    printf(GREEN "Superbloque creado en %s\n", file_path);
 }
 
 void iniciar_fresh_start() {

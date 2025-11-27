@@ -59,15 +59,18 @@ void inicializar_config(char* arg) {
     LOGGER_WORKER = iniciar_logger("worker.log", "WORKER");
     CONFIG_WORKER = iniciar_config(config_path, "WORKER");
 
-    IP_MASTER = config_get_string_value(CONFIG_WORKER, "IP_MASTER");
+    t_config* CONFIG_PATH = iniciar_config(IPS_PATH, "IPS");
+
     PUERTO_MASTER = config_get_string_value(CONFIG_WORKER, "PUERTO_MASTER");
-    IP_STORAGE = config_get_string_value(CONFIG_WORKER, "IP_STORAGE");
     PUERTO_STORAGE = config_get_string_value(CONFIG_WORKER, "PUERTO_STORAGE");
     TAM_MEMORIA = config_get_int_value(CONFIG_WORKER, "TAM_MEMORIA");
     RETARDO_MEMORIA = config_get_int_value(CONFIG_WORKER, "RETARDO_MEMORIA");
     ALGORITMO_REEMPLAZO = config_get_string_value(CONFIG_WORKER, "ALGORITMO_REEMPLAZO");
     PATH_SCRIPTS = config_get_string_value(CONFIG_WORKER, "PATH_SCRIPTS");
     LOG_LEVEL = config_get_string_value(CONFIG_WORKER, "LOG_LEVEL");
+    
+    IP_MASTER = config_get_string_value(CONFIG_PATH, "IP_MASTER");
+    IP_STORAGE = config_get_string_value(CONFIG_PATH, "IP_STORAGE");
 }
 
 void iniciar_worker() {

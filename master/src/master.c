@@ -76,12 +76,15 @@ void inicializar_config(char* arg) {
     LOGGER_MASTER = iniciar_logger("master.log", "MASTER");
     CONFIG_MASTER = iniciar_config(config_path, "MASTER");
 
+    t_config* CONFIG_PATH = iniciar_config(IPS_PATH, "IPS");
+
     PUERTO_ESCUCHA_WORKER = config_get_string_value(CONFIG_MASTER, "PUERTO_ESCUCHA_WORKER");
     PUERTO_ESCUCHA_QUERY = config_get_string_value(CONFIG_MASTER, "PUERTO_ESCUCHA_QUERY");
     ALGORITMO_PLANIFICACION= config_get_string_value(CONFIG_MASTER, "ALGORITMO_PLANIFICACION");
     TIEMPO_AGING = config_get_int_value(CONFIG_MASTER, "TIEMPO_AGING");
     LOG_LEVEL = config_get_string_value(CONFIG_MASTER, "LOG_LEVEL");
-    IP_MASTER = config_get_string_value(CONFIG_MASTER, "IP_MASTER");
+    
+    IP_MASTER = config_get_string_value(CONFIG_PATH, "IP_MASTER");
 }
 
 void iniciar_master() {
@@ -329,6 +332,7 @@ void* procesar_conexion_worker(void* void_args) {
                 pthread_mutex_unlock(&mutex_lista_workers);
 
                 log_info(LOGGER_MASTER, GREEN "## Se conecta el Worker <%d> - Cantidad total de Workers: <%d>" , id, list_size(lista_workers));
+                if(!iniciar_master) intentar_mover_a_execute();
                 break;
 
             case FIN_QUERY:

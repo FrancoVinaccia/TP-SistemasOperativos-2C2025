@@ -72,6 +72,7 @@ typedef struct {
 } t_solicitud_pagina;
 
 void inicializar_config(char* arg);
+void escribir_ips(char*, char*, char*, char*);
 void iniciar_storage();
 void iniciar_conexiones();
 void* escuchar_worker();
