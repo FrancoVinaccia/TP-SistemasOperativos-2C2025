@@ -95,7 +95,7 @@ t_query* query_menor_prioridad_ready(){ //Obtiene la query con prioridad NUMERIC
     for (int i = 1; i < list_size(cola_ready); i++){
         t_query* query_temp = list_get(cola_ready,i);
 
-        if(query_prioritaria->prioridad < query_temp->prioridad){
+        if(query_prioritaria->prioridad > query_temp->prioridad){
             query_prioritaria = query_temp;
         }
     }
@@ -168,6 +168,9 @@ void intentar_mover_a_execute(){
         
         t_query* query_ready_mayor_prioridad = query_menor_prioridad_ready(); // esta es la query esperando a ejecutar de mayor prioridad
         pthread_mutex_unlock(&mutex_cola_exec);
+
+        log_error(LOGGER_MASTER, "query que quiere entrar: <%d> su prioridad <%d>", query_ready_mayor_prioridad->qid, query_ready_mayor_prioridad->prioridad);
+        log_error(LOGGER_MASTER, "query en worker: <%d> su prioridad <%d>", query_exec_menor_prioridad->qid, query_exec_menor_prioridad->prioridad);
 
         if(query_ready_mayor_prioridad->prioridad < query_exec_menor_prioridad->prioridad){ // entra aca si hay que desalojar
             // hay que encontrar el worker que esta ejecutando la query de menor prioridad
