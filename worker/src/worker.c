@@ -162,6 +162,7 @@ void manejar_comu_master() {
             case INTERRUPCION:
                 uint32_t qid = recibir_id(socket_master);
                 log_info(LOGGER_WORKER, BLUE "INTERRUPCION recibida para la query <%d>", qid);
+                log_info(LOGGER_WORKER, GREEN "## Query <%d>: Desalojada por pedido del Master", qid);
                 if(qid == query_ejecutandose) {
                     pthread_mutex_lock(&mutex_interrupcion);
                     hay_interrupcion = true;

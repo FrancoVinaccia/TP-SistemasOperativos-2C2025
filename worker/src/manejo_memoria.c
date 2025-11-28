@@ -198,14 +198,16 @@ int traducir_direccion(char* file, char* tag, int nro_pagina) {
 
     // 3. Si la entrada no existe (Page Fault)
     if (entrada == NULL) {
-        log_info(LOGGER_WORKER, GREEN "Query <%d>: Memoria_Miss - File: <%s> - Tag: <%s> Pagina: <%d>", 
+        log_info(LOGGER_WORKER, GREEN "Query <%d>: - Memoria Miss - File: <%s> - Tag: <%s> - Pagina: <%d>", 
                  query_ejecutandose, file, tag, nro_pagina);
         
         return manejar_page_fault(tabla, nro_pagina); // Devuelve el nuevo nro_frame
     }
 
     // 4. Si la entrada existe (Page Hit)
-    log_info(LOGGER_WORKER, CYAN "Memoria_Hit: %s:%s Pág %d -> Frame %d", file, tag, nro_pagina, entrada->nro_frame);
+    log_info(LOGGER_WORKER, GREEN "Query <%d>: - Memoria Add - File: <%s> - Tag: <%s> - Pagina: <%d> - Marco: <%d>",
+                             query_ejecutandose, file, tag, nro_pagina, entrada->nro_frame);
+    
     return entrada->nro_frame;
 }
 
@@ -219,11 +221,14 @@ int traducir_direccion(char* file, char* tag, int nro_pagina) {
  */
 int manejar_page_fault(t_tabla_pagina* tabla, int nro_pagina) {
     // 1. Obtener un frame (libre o por reemplazo)
-    int nro_frame_asignado = obtener_frame_disponible();
+    int nro_frame_asignado = obtener_frame_disponible(tabla, nro_pagina);
     if (nro_frame_asignado == -1) {
         log_error(LOGGER_WORKER, "No se pudo obtener un frame disponible. Abortando Page Fault.");
         return -1;
     }
+    
+    log_info(LOGGER_WORKER, GREEN "Query <%d>: Se asigna el Marco: <%d> a la Página: <%d> perteneciente al - File: <%s> - Tag: <%s>", query_ejecutandose, nro_frame_asignado, nro_pagina, tabla->file, tabla->tag);
+
 
     // 2. Pedir el contenido de la página a Storage (sincrónico)
     log_warning(LOGGER_WORKER, "Pidiendo a Storage página %d de %s:%s...", nro_pagina, tabla->file, tabla->tag);
@@ -272,7 +277,7 @@ int manejar_page_fault(t_tabla_pagina* tabla, int nro_pagina) {
  * @brief Busca un frame libre. Si no hay, llama a ejecutar_reemplazo.
  * @return El nro_frame disponible. -1 en error.
  */
-int obtener_frame_disponible() {
+int obtener_frame_disponible(t_tabla_pagina* tabla, int nro_pagina) {
     if (frames_desponibles > 0) {
         // Encontrar el primer frame libre
         for (int i = 0; i < frames_totales; i++) {
@@ -289,7 +294,7 @@ int obtener_frame_disponible() {
 
     // No hay frames libres, ejecutar reemplazo
     log_info(LOGGER_WORKER, "No hay frames libres. Buscando víctima por %s...", ALGORITMO_REEMPLAZO);
-    return ejecutar_reemplazo();
+    return ejecutar_reemplazo(tabla, nro_pagina);
 }
 
 /**
@@ -301,7 +306,7 @@ int obtener_frame_disponible() {
  * 5. Limpia el frame.
  * @return El nro_frame de la víctima (ahora libre). -1 en error.
  */
-int ejecutar_reemplazo() {
+int ejecutar_reemplazo(t_tabla_pagina* tabla, int nro_pagina) {
     int victima_frame_idx = -1;
     if (strcmp(ALGORITMO_REEMPLAZO, "LRU") == 0) {
         victima_frame_idx = obtener_indice_lru();
@@ -325,6 +330,9 @@ int ejecutar_reemplazo() {
     int nro_pag_victima = entrada_victima->nro_pagina;
     log_info(LOGGER_WORKER, GREEN "## Query <%d>: Víctima seleccionada: Frame %d (Página <%s:%s>/<%d>)", 
              query_ejecutandose, victima_frame_idx, frame_victima->file, frame_victima->tag, nro_pag_victima);
+
+    log_info(LOGGER_WORKER, GREEN "## Query <%d>: Se reemplaza la página <%s:%s>/<%d> por la <%s:%s><%d>",
+            query_ejecutandose, frame_victima->file, frame_victima->tag, nro_pag_victima, tabla->file, tabla->tag, nro_pagina);
 
 
     // Si la víctima está modificada, flushear a Storage (SINC)

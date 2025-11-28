@@ -87,7 +87,7 @@ void manejar_comu_master() {
             case LECTURA:
                 t_lectura* lectura = recibir_lectura(socket_master);
 
-                log_info(LOGGER_QUERY, GREEN "## Lectura realizada: Archivo <%s:%s>, contenido: <%s>", lectura->file, lectura->tag, lectura->contenido);
+                log_info(LOGGER_QUERY, GREEN "## Lectura realizada: File <%s:%s>, contenido: <%s>", lectura->file, lectura->tag, lectura->contenido);
 
                 free(lectura->file);
                 free(lectura->tag);
