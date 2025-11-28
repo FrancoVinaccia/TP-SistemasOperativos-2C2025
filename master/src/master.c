@@ -1,6 +1,6 @@
 #include "include/gestor.h"
 
-uint32_t contador_qids = 1;
+uint32_t contador_qids = 0;
 
 t_log* LOGGER_MASTER;
 t_config* CONFIG_MASTER;
