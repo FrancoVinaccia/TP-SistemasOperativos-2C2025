@@ -44,7 +44,7 @@ t_instruccion* query_interpreter(t_query* query) {
         current_line++;
     }
 
-    log_info(LOGGER_WORKER, GREEN "“## Query <%d>: FETCH - Program Counter: <%d> - <%s>", query->id, query->pc, inst->nombre);
+    log_info(LOGGER_WORKER, GREEN "## Query <%d>: FETCH - Program Counter: <%d> - <%s>", query->id, query->pc, inst->nombre);
 
     return inst;
 }
@@ -162,6 +162,7 @@ void execute(t_query* query, t_instruccion* inst) {
                 manejar_fin_inst(query, inst);
             } else {
                 loguear_y_sumar_pc(query, inst);
+                pthread_mutex_unlock(&mutex_persistencia);
             }
             liberar_instruccion(inst);
             break;
