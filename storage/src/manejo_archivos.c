@@ -39,6 +39,34 @@ void iniciar_fresh_start() {
     crear_initial_file();
 }
 
+void iniciar_sin_fresh_start() {
+    char comando[512];
+
+    // Elimina carpetas y archivos
+    sprintf(comando, "rm -rf %s/files", PUNTO_MONTAJE);
+    system(comando);
+
+    sprintf(comando, "rm -f %s/block_hash_index.config", PUNTO_MONTAJE);
+    system(comando);
+
+    sprintf(comando, "rm -f %s/bitmap.bin", PUNTO_MONTAJE);
+    system(comando);
+
+    // Crea carpetas en el punto de montaje
+    sprintf(comando, "mkdir %s/files", PUNTO_MONTAJE);
+    system(comando);
+
+    // Crear archivos en el punto de montaje
+    sprintf(comando, "touch %s/block_hash_index.config", PUNTO_MONTAJE);
+    system(comando);
+
+    sprintf(comando, "touch %s/bitmap.bin", PUNTO_MONTAJE);
+    system(comando);
+    
+    inicializar_bitmap(); 
+    crear_initial_file();
+}
+
 void resetear_carpetas() {
     char comando[512];
     
@@ -95,7 +123,6 @@ void inicializar_bitmap() {
     fwrite(buffer, sizeof(char), cant_bytes_bitmap, bitmap);
 
     fclose(bitmap);
-    printf(GREEN "Bitmap inicializado en %s\n", path);
 }
 
 void crear_archivos_bloques() {
@@ -318,8 +345,8 @@ char* obtener_contenido_pag(char* file, char* tag, int nro_pag) {
 
     FILE* archivo = fopen(path, "rb");
     if (archivo == NULL) {
-        perror("Error al abrir el archivo de la página");
-        return NULL;
+        log_error(LOGGER_STORAGE, "Lectura o Escritura fuera de rango: No se encontró el bloque lógico %d para %s:%s", nro_pag, file, tag);
+        return strdup("FUERA_DEL_LIMITE");
     }
 
     fseek(archivo, 0, SEEK_END);

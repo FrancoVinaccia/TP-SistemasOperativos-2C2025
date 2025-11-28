@@ -107,7 +107,7 @@ void enviar_lectura_qc(int socket, t_lectura* lectura) {
     if (enviar_paquete(paquete, socket) == -1) {
         log_error(LOGGER_MASTER, "Error al enviar LECTURA al QC");
     } else {
-        log_info(LOGGER_MASTER, "LECTURA enviada al QC (sin qid en payload)");
+        log_info(LOGGER_MASTER, "LECTURA enviada al QC");
     }
     eliminar_paquete(paquete);
 }

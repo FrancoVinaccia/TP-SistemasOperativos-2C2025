@@ -59,8 +59,8 @@ int main(int argc, char* argv[]) {
         for(int i=0; i < list_size(lista_queries); i++) {
             sem_post(&sem_inicio);
         }
-        inicio_master = false;
     }
+    inicio_master = false;
     intentar_mover_a_execute();
 
     pthread_exit(NULL);
@@ -332,7 +332,7 @@ void* procesar_conexion_worker(void* void_args) {
                 pthread_mutex_unlock(&mutex_lista_workers);
 
                 log_info(LOGGER_MASTER, GREEN "## Se conecta el Worker <%d> - Cantidad total de Workers: <%d>" , id, list_size(lista_workers));
-                if(!iniciar_master) intentar_mover_a_execute();
+                if(!inicio_master) intentar_mover_a_execute();
                 break;
 
             case FIN_QUERY:

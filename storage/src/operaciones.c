@@ -10,7 +10,7 @@ int create_file_tag(char* file, char* tag) {
     mkdir(path_file, 0755);
 
     if(mkdir(path_tag, 0755) == -1) {
-        log_error(LOGGER_STORAGE, "Tag %s existente para el file %s", tag, file);
+        log_warning(LOGGER_STORAGE, "Tag %s existente para el file %s", tag, file);
         return 0;
     }
 
@@ -68,11 +68,13 @@ int create_file_tag(char* file, char* tag) {
 int truncate_op(char* file, char* tag, int tamanio_nuevo) {
     t_file* s_file = buscar_file(file);
     if(s_file == NULL) {
-        log_error(LOGGER_STORAGE, "No se encontro la el file %s", file);
+        log_error(LOGGER_STORAGE, "No se encontro el file %s", file);
+        return 0;
     }
     t_tag* s_tag = buscar_tag(s_file->tags, tag);
     if(s_tag == NULL) {
-        log_error(LOGGER_STORAGE, "No se encontro la el tag %s", tag);
+        log_error(LOGGER_STORAGE, "No se encontro el tag %s", tag);
+        return 0;
     }
 
     char* estado = config_get_string_value(s_tag->config, "ESTADO");

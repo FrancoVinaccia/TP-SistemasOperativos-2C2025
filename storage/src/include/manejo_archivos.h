@@ -3,6 +3,7 @@
 
 void iniciar_super(int, int, char*);
 void iniciar_fresh_start();
+void iniciar_sin_fresh_start();
 void resetear_carpetas();
 void crear_archivos_bloques();
 void crear_initial_file();

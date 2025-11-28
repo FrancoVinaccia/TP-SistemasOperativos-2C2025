@@ -101,7 +101,7 @@ int write_mem(char* file, char* tag, int base, char* contenido) {
         int nro_frame = traducir_direccion(file, tag, nro_pagina_actual);
         if (nro_frame == -1) {
             log_error(LOGGER_WORKER, "Error fatal al traducir dirección para WRITE. Abortando.");
-            return -1;
+            return 0;
         }
 
         // 2. Simular Retardo de Acceso a Memoria
@@ -234,6 +234,11 @@ int manejar_page_fault(t_tabla_pagina* tabla, int nro_pagina) {
     
     sem_wait(&sem_respuesta);
     memcpy(direccion_fisica_frame, respuesta_contenido, TAM_BLOQUE);
+    if(strcmp(respuesta_contenido, "FUERA_DEL_LIMITE") == 0) {
+        log_error(LOGGER_WORKER, "Error: Página fuera de límite. Abortando Page Fault.");
+        free(respuesta_contenido);
+        return -1; // Error crítico
+    }
     log_warning(LOGGER_WORKER, "Storage respondió con %s. Copiando datos al frame %d", respuesta_contenido, nro_frame_asignado);
     free(respuesta_contenido);
 
