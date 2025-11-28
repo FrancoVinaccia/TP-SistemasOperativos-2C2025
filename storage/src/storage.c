@@ -125,7 +125,7 @@ void iniciar_storage() {
         iniciar_fresh_start();
     } else {
         log_info(LOGGER_STORAGE, "Iniciando Storage en modo normal...");
-        iniciar_sin_fresh_start();
+        //iniciar_sin_fresh_start();
     }
 
     lista_files = list_create();
