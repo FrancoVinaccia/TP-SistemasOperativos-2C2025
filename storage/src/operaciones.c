@@ -786,6 +786,14 @@ t_tag* buscar_tag(t_list* tags, char* tag) {
 }
 
 void liberar_tag(t_file* file, t_tag* tag) {
+    for(int i=0; i < list_size(file->tags); i++) {
+        t_tag* ft = list_get(file->tags, i);
+        if(strcmp(tag->tag, ft->tag) == 0) {
+            list_remove(file->tags, i);
+            break;
+        }
+    }
+
     free(tag->tag);
     free(tag->path_tag);
     free(tag->path_logical);
