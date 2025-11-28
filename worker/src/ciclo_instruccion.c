@@ -141,6 +141,8 @@ void execute(t_query* query, t_instruccion* inst) {
                     enviar_query(query->id, ERROR_QUERY);
                     fin_query = true;
                 }
+            } else {
+                pthread_mutex_unlock(&mutex_persistencia);
             }
 
             enviar_file_tag_storage(inst->file, inst->tag, INST_COMMIT);
