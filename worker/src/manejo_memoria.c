@@ -73,7 +73,7 @@ int read_mem(char* file, char* tag, int base, int size) {
         frame->bit_uso = 1;
         frame->ultimo_acceso = time(NULL);
 
-        log_info(LOGGER_WORKER, "Query <%d>: Acción: <LEER> Dirección Física: %p (Frame %d, Offset %d) - %d bytes leídos", 
+        log_info(LOGGER_WORKER, GREEN "Query <%d>: Acción: <LEER> Dirección Física: %p (Frame %d, Offset %d) - %d bytes leídos", 
                  query_ejecutandose, direccion_fisica_origen, nro_frame, offset_en_pagina, bytes_a_leer_ahora);
         
         bytes_leidos += bytes_a_leer_ahora;
@@ -126,7 +126,7 @@ int write_mem(char* file, char* tag, int base, char* contenido) {
         frame->bit_modificado = 1; // <- Marcado como "dirty"
         frame->ultimo_acceso = time(NULL);
 
-        log_info(LOGGER_WORKER, "Query <%d>: Acción: <ESCRIBIR> Dirección Física: %p (Frame %d, Offset %d) - Valor: %.*s", 
+        log_info(LOGGER_WORKER, GREEN "Query <%d>: Acción: <ESCRIBIR> Dirección Física: %p (Frame %d, Offset %d) - Valor: %.*s", 
                  query_ejecutandose, direccion_fisica_destino, nro_frame, offset_en_pagina, bytes_a_escribir_ahora, (char*)direccion_fuente_contenido);
         
         bytes_escritos += bytes_a_escribir_ahora;
@@ -261,7 +261,7 @@ int manejar_page_fault(t_tabla_pagina* tabla, int nro_pagina) {
     frame->bit_uso = 1;       // Recién cargado, se marca como usado
     frame->bit_modificado = 0; // Recién cargado, está limpio
 
-    log_info(LOGGER_WORKER, "Query <%d>: Memoria Add - File: <%s> - Tag: <%s> Pagina: <%d> Marco: <%d>", 
+    log_info(LOGGER_WORKER, GREEN "Query <%d>: Memoria Add - File: <%s> - Tag: <%s> Pagina: <%d> Marco: <%d>", 
              query_ejecutandose, tabla->file, tabla->tag, nro_pagina, nro_frame_asignado);
 
     return nro_frame_asignado;
@@ -344,7 +344,7 @@ int ejecutar_reemplazo() {
     liberar_en_tabla_pagina(frame_victima->file, frame_victima->tag, victima_frame_idx);
     
     // Limpiar el frame
-    log_info(LOGGER_WORKER, "Query <%d>: Se libera el Marco: <%d> perteneciente al File: <%s> Tag: <%s>",
+    log_info(LOGGER_WORKER, GREEN "Query <%d>: Se libera el Marco: <%d> perteneciente al File: <%s> Tag: <%s>",
              query_ejecutandose, victima_frame_idx, frame_victima->file, frame_victima->tag);
              
     free(frame_victima->file); frame_victima->file = NULL;

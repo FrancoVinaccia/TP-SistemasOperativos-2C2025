@@ -200,6 +200,9 @@ void intentar_mover_a_execute(){
 
             log_info(LOGGER_MASTER, MAGENTA "PC de la query desalojada = <%d>", query_exec_menor_prioridad->pc);
 
+            log_info(LOGGER_MASTER, GREEN "## Se desaloja la Query <%d> (<%d>) del Worker <%d> - Motivo: <PRIORIDAD>", query_exec_menor_prioridad->qid, query_exec_menor_prioridad->prioridad, worker_menor_prioridad->id);
+
+
             pthread_mutex_lock(&mutex_cola_ready);
             list_add(cola_ready, query_exec_menor_prioridad);
             pthread_mutex_unlock(&mutex_cola_ready);
@@ -287,7 +290,7 @@ void* ejecutar_temporizador(void* args) {
                 query->prioridad -= 1; 
 
                 // LOG OBLIGATORIO DE CAMBIO DE PRIORIDAD
-                log_info(LOGGER_MASTER, "## <%d> Cambio de prioridad: <%d> -> <%d>", 
+                log_info(LOGGER_MASTER, GREEN "## <%d> Cambio de prioridad: <%d> -> <%d>", 
                          query->qid, prioridad_anterior, query->prioridad);
                 
                 pthread_mutex_unlock(&query->mutex_query);

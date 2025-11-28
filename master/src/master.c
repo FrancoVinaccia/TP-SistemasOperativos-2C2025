@@ -210,7 +210,7 @@ void* procesar_conexion_query(void* void_args) {
                     desc->estado = EXIT;
                     pthread_mutex_unlock(&desc->mutex_query);
                     enviar_finalizacion_query(desc->socket, 0);
-                    log_info(LOGGER_MASTER, CYAN "## Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>", desc->qid, desc->prioridad, list_size(lista_workers));
+                    log_info(LOGGER_MASTER, GREEN "## Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>", desc->qid, desc->prioridad, list_size(lista_workers));
                 }
             }
             break;
@@ -286,7 +286,7 @@ void* procesar_conexion_worker(void* void_args) {
                 if (w->socket == socket_cliente){
                     worker_desconectado = w; //identifico el worker desconectado
                     list_remove(lista_workers, i); // lo elimino de la lista de workers
-                    log_info(LOGGER_MASTER, CYAN "## Se desconecta el Worker <%d> - Se finaliza la Query <%d> - Cantidad total de Workers: <%d>", worker_desconectado->id, worker_desconectado->qid_ejecutando, list_size(lista_workers));
+                    log_info(LOGGER_MASTER, GREEN "## Se desconecta el Worker <%d> - Se finaliza la Query <%d> - Cantidad total de Workers: <%d>", worker_desconectado->id, worker_desconectado->qid_ejecutando, list_size(lista_workers));
                     break;
                 }
             }
@@ -352,7 +352,7 @@ void* procesar_conexion_worker(void* void_args) {
                 worker_del_query->libre = true;
                 pthread_mutex_unlock(&worker_del_query->mutex_worker);
 
-                log_info(LOGGER_MASTER, "## Se terminó la Query <%d> en el Worker <%d>", id_query, worker_del_query->id);
+                log_info(LOGGER_MASTER, GREEN "## Se terminó la Query <%d> en el Worker <%d>", id_query, worker_del_query->id);
 
                 t_query* query_finalizada;
                 pthread_mutex_lock(&mutex_cola_exec);
@@ -439,7 +439,7 @@ void* procesar_conexion_worker(void* void_args) {
                 }
                 pthread_mutex_unlock(&mutex_lista_workers);
 
-                log_info(LOGGER_MASTER, "## Se envía un mensaje de lectura de la Query <%d> en el Worker <%d> al Query Control", lectura->qid, worker->id);
+                log_info(LOGGER_MASTER, GREEN "## Se envía un mensaje de lectura de la Query <%d> en el Worker <%d> al Query Control", lectura->qid, worker->id);
 
                 //identifico la query de la lectura para el socket
                 t_query* query = NULL;
