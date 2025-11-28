@@ -10,7 +10,7 @@ int create_file_tag(char* file, char* tag) {
     mkdir(path_file, 0755);
 
     if(mkdir(path_tag, 0755) == -1) {
-        log_warning(LOGGER_STORAGE, "Tag %s existente para el file %s", tag, file);
+        log_error(LOGGER_STORAGE, "Tag %s existente para el file %s", tag, file);
         return 0;
     }
 
@@ -703,20 +703,24 @@ int commit(char* file, char* tag) {
 }
 
 int delete(char* file, char* tag) {
+    pthread_mutex_lock(&mutex_delete);
     t_file* s_file = buscar_file(file);
     if (s_file == NULL) {
         log_error(LOGGER_STORAGE, "DELETE: No se encontró el file %s", file);
+        pthread_mutex_unlock(&mutex_delete);
         return 0;
     }
 
     t_tag* s_tag = buscar_tag(s_file->tags, tag);
     if (s_tag == NULL) {
         log_error(LOGGER_STORAGE, "DELETE: No se encontró el tag %s:%s", file, tag);
+        pthread_mutex_unlock(&mutex_delete);
         return 0;
     }
 
     if(strcmp(file, "initial_file") == 0 && strcmp(tag, "BASE") == 0) {
         log_error(LOGGER_STORAGE, "DELETE: No se puede eliminar initial_file:BASE");
+        pthread_mutex_unlock(&mutex_delete);
         return 0;
     }
     
@@ -740,6 +744,7 @@ int delete(char* file, char* tag) {
     }
 
     liberar_tag(s_file, s_tag);
+    pthread_mutex_unlock(&mutex_delete);
     return 1;
 } 
 

@@ -122,6 +122,27 @@ void execute(t_query* query, t_instruccion* inst) {
             liberar_instruccion(inst);
             break;
         case COMMIT:
+            pthread_mutex_lock(&mutex_persistencia);
+            int p_p = flush(inst->file, inst->tag);
+            if(p_p != 0) {
+                paginas_a_persistir = p_p;
+                pthread_mutex_unlock(&mutex_persistencia);
+                sem_wait(&sem_respuesta);
+
+                pthread_mutex_lock(&mutex_rta);
+                int rta = respuesta_memoria;
+                respuesta_memoria = 0;
+                pthread_mutex_unlock(&mutex_rta);
+
+                if(rta == 1) {
+                    log_info(LOGGER_WORKER, "Se realizo el flush correctamente antes del commit");
+                } else {
+                    log_error(LOGGER_WORKER, "Error al realizar el flush antes del commit para la query %d", query->id);
+                    enviar_query(query->id, ERROR_QUERY);
+                    fin_query = true;
+                }
+            }
+
             enviar_file_tag_storage(inst->file, inst->tag, INST_COMMIT);
             sem_wait(&sem_respuesta);
 

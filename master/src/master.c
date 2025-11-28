@@ -210,10 +210,7 @@ void* procesar_conexion_query(void* void_args) {
                     desc->estado = EXIT;
                     pthread_mutex_unlock(&desc->mutex_query);
                     enviar_finalizacion_query(desc->socket, 0);
-                    log_info(LOGGER_MASTER, CYAN "## Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>", desc->qid, desc->prioridad, list_size(lista_queries));
-                    if(verificar_colas()) {
-                        terminar_master();
-                    }
+                    log_info(LOGGER_MASTER, CYAN "## Se desconecta un Query Control. Se finaliza la Query <%d> con prioridad <%d>. Nivel multiprocesamiento <%d>", desc->qid, desc->prioridad, list_size(lista_workers));
                 }
             }
             break;
@@ -254,6 +251,8 @@ void* procesar_conexion_query(void* void_args) {
                     } else {
                         intentar_mover_a_execute();
                     }
+                } else if(!inicio_master) {
+                    intentar_mover_a_execute();
                 }
 
                 free(handshake->query);
