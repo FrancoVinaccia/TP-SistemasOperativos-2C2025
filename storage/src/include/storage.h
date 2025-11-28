@@ -28,6 +28,7 @@ extern t_list* lista_files;
 extern pthread_mutex_t mutex_bitmap;
 extern pthread_mutex_t mutex_lista_files;
 extern pthread_mutex_t mutex_delete;
+extern pthread_mutex_t mutex_flush;
 
 typedef struct {
     char* file;

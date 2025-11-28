@@ -24,10 +24,10 @@ int cant_workers = 0;
 
 t_list* lista_files;
 
-
 pthread_mutex_t mutex_bitmap;
 pthread_mutex_t mutex_lista_files;
 pthread_mutex_t mutex_delete;
+pthread_mutex_t mutex_flush;
 
 int main(int argc, char* argv[]) {
 
@@ -118,6 +118,7 @@ void iniciar_storage() {
     pthread_mutex_init(&mutex_bitmap, NULL);
     pthread_mutex_init(&mutex_lista_files, NULL);
     pthread_mutex_init(&mutex_delete, NULL);
+    pthread_mutex_init(&mutex_flush, NULL);
 
     if(FRESH_START) {
         log_info(LOGGER_STORAGE, "Iniciando Storage en Fresh Start...");

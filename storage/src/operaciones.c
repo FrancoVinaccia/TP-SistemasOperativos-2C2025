@@ -258,21 +258,25 @@ CoW significa: buscar un bloque físico nuevo y libre, escribir el contenido all
 */
 
 int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_contenido) {
+    pthread_mutex_lock(&mutex_flush);
     // 1. Validaciones iniciales (File, Tag, Status)
     t_file* s_file = buscar_file(file);
     if(s_file == NULL) {
         log_error(LOGGER_STORAGE, "FLUSH: No se encontro el file %s", file);
+        pthread_mutex_unlock(&mutex_flush);
         return 0;
     }
     t_tag* s_tag = buscar_tag(s_file->tags, tag);
     if(s_tag == NULL) {
         log_error(LOGGER_STORAGE, "FLUSH: No se encontro el tag %s", tag);
+        pthread_mutex_unlock(&mutex_flush);
         return 0;
     }
 
     char* estado = config_get_string_value(s_tag->config, "ESTADO");
     if(strcmp(estado, "COMMITED") == 0) {
         log_error(LOGGER_STORAGE, "FLUSH: Escritura no permitida. %s:%s está COMMITED", file, tag);
+        pthread_mutex_unlock(&mutex_flush);
         return 0;
     }
 
@@ -286,6 +290,7 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
     if (tamanio_actual > 0 && nro_pag >= bloques_asignados) {
         log_error(LOGGER_STORAGE, "FLUSH: Fuera de limite: %s:%s Pag %d. Max Bloques: %d", 
                  file, tag, nro_pag, bloques_asignados); 
+        pthread_mutex_unlock(&mutex_flush);
         return 0;
     }
 
@@ -299,6 +304,7 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
         log_error(LOGGER_STORAGE, "FLUSH: Error al obtener ID de bloque físico para pag %d", nro_pag);
         if(bloques_str_array) string_array_destroy(bloques_str_array);
         free(bloques_str_sin_corchetes);
+        pthread_mutex_unlock(&mutex_flush);
         return 0;
     }
 
@@ -312,6 +318,7 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
         log_error(LOGGER_STORAGE, "FLUSH: Error stat bloque fisico %s", path_bloque_fisico_actual);
         string_array_destroy(bloques_str_array);
         free(bloques_str_sin_corchetes);
+        pthread_mutex_unlock(&mutex_flush);
         return 0;
     }
 
@@ -335,6 +342,7 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
             log_error(LOGGER_STORAGE, "FLUSH: Espacio Insuficiente para CoW"); 
             string_array_destroy(bloques_str_array);
             free(bloques_str_sin_corchetes);
+            pthread_mutex_unlock(&mutex_flush);
             return 0; 
         }
 
@@ -366,6 +374,7 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
             marcar_bloque_en_bitmap(nro_bloque_fisico_nuevo, 0); // Rollback bitmap
             string_array_destroy(bloques_str_array);
             free(bloques_str_sin_corchetes);
+            pthread_mutex_unlock(&mutex_flush);
             return 0;
         }
 
@@ -443,6 +452,7 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
             log_error(LOGGER_STORAGE, "FLUSH: Error al abrir bloque %d para escritura", nro_bloque_fisico_actual);
             string_array_destroy(bloques_str_array);
             free(bloques_str_sin_corchetes);
+            pthread_mutex_unlock(&mutex_flush);
             return 0;
         }
 
@@ -456,6 +466,7 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
     free(bloques_str_sin_corchetes);
 
     log_info(LOGGER_STORAGE, "FLUSH: Fin correcto.");
+    pthread_mutex_unlock(&mutex_flush);
     return 1;
 }
 
