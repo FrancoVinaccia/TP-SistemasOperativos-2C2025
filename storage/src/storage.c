@@ -286,6 +286,7 @@ void* procesar_conexion_worker(void* void_args) {
 
             case INST_DELETE:
                 t_file_tag* inst_delete = recibir_file_tag(socket_cliente);
+                log_info(LOGGER_STORAGE, CYAN "INST_DELETE recibido para %s:%s", inst_delete->file, inst_delete->tag);
                 int delete_result = delete(inst_delete->file, inst_delete->tag);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_DELETE, delete_result);
 
