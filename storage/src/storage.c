@@ -120,15 +120,16 @@ void iniciar_storage() {
     pthread_mutex_init(&mutex_delete, NULL);
     pthread_mutex_init(&mutex_flush, NULL);
 
+    lista_files = list_create();
+
     if(FRESH_START) {
         log_info(LOGGER_STORAGE, "Iniciando Storage en Fresh Start...");
         iniciar_fresh_start();
     } else {
         log_info(LOGGER_STORAGE, "Iniciando Storage en modo normal...");
-        //iniciar_sin_fresh_start();
+        iniciar_modo_normal(string_from_format("%s/files", PUNTO_MONTAJE));
+        logear_metadatos_archivos();
     }
-
-    lista_files = list_create();
 }
 
 void iniciar_conexiones() {

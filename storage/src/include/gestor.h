@@ -6,5 +6,6 @@
 #include "comunicaciones.h"
 #include "manejo_archivos.h"
 #include "operaciones.h"
+#include "fresh_start_false.h"
 
 #endif //GESTOR_H_
