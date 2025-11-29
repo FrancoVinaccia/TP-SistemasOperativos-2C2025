@@ -198,14 +198,14 @@ int traducir_direccion(char* file, char* tag, int nro_pagina) {
 
     // 3. Si la entrada no existe (Page Fault)
     if (entrada == NULL) {
-        log_info(LOGGER_WORKER, GREEN "Query <%d>: - Memoria Miss - File: <%s> - Tag: <%s> - Pagina: <%d>", 
+        log_info(LOGGER_WORKER, GREEN "Query <%d>: - Memoria_Miss - File: <%s> - Tag: <%s> - Pagina: <%d>", 
                  query_ejecutandose, file, tag, nro_pagina);
         
         return manejar_page_fault(tabla, nro_pagina); // Devuelve el nuevo nro_frame
     }
 
     // 4. Si la entrada existe (Page Hit)
-    log_info(LOGGER_WORKER, GREEN "Query <%d>: - Memoria Add - File: <%s> - Tag: <%s> - Pagina: <%d> - Marco: <%d>",
+    log_info(LOGGER_WORKER, GREEN "Query <%d>: - Memoria_Hit - File: <%s> - Tag: <%s> - Pagina: <%d> - Marco: <%d>",
                              query_ejecutandose, file, tag, nro_pagina, entrada->nro_frame);
     
     return entrada->nro_frame;

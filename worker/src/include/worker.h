@@ -25,6 +25,9 @@ extern pthread_mutex_t mutex_rta;
 extern pthread_mutex_t mutex_persistencia;
 
 extern sem_t sem_respuesta;
+extern sem_t sem_inicio;
+extern bool inicio_worker;
+
 extern int respuesta_memoria;
 extern char* respuesta_contenido;
 extern int paginas_a_persistir; 

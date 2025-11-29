@@ -24,6 +24,9 @@ pthread_mutex_t mutex_rta;
 pthread_mutex_t mutex_persistencia;
 
 sem_t sem_respuesta;
+sem_t sem_inicio;
+bool inicio_worker = false;
+
 int respuesta_memoria;
 int paginas_a_persistir;
 char* respuesta_contenido;
@@ -79,6 +82,7 @@ void iniciar_worker() {
     pthread_mutex_init(&mutex_persistencia, NULL);
 
     sem_init(&sem_respuesta, 0, 0);
+    sem_init(&sem_inicio, 0, 0);
 }
 
 void iniciar_conexiones() {
@@ -146,6 +150,7 @@ void manejar_comu_master() {
                 break;
             case QUERY:
                 t_query* query = recibir_query(socket_master);
+                if(!inicio_worker) sem_wait(&sem_inicio);
 
                 log_info(LOGGER_WORKER, GREEN "## Query <%d>: Se recibe la Query. El path de operaciones es: <%s>", query->id, query->path);
 
@@ -191,6 +196,9 @@ void manejar_comu_storage() {
             case HANDSHAKE_STORAGE:
                 TAM_BLOQUE = recibir_entero(socket_storage);
                 iniciar_memoria();
+                
+                inicio_worker = true;
+                sem_post(&sem_inicio);
                 break;
 
             case INST_CREATE:
