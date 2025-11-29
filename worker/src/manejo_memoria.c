@@ -431,31 +431,38 @@ t_tabla_pagina* buscar_tabla_paginas(char* file, char* tag) {
  */
 int liberar_en_tabla_pagina(char* file, char* tag, int frame_remplazado) {
     t_tabla_pagina* tabla = buscar_tabla_paginas(file, tag);
-    if(tabla == NULL) {
-        log_warning(LOGGER_WORKER, "Intento de liberar frame %d de tabla %s:%s inexistente.", frame_remplazado, file, tag);
+    if (tabla == NULL) {
+        log_warning(LOGGER_WORKER,
+                    "Intento de liberar frame %d de tabla %s:%s inexistente.",
+                    frame_remplazado, file, tag);
         return -1;
     }
 
-    for(int j=0; j < list_size(tabla->paginas); j++) {
+    for (int j = 0; j < list_size(tabla->paginas); j++) {
         t_entrada_tabla_pag* entrada = list_get(tabla->paginas, j);
-        if(entrada->nro_frame == frame_remplazado) {
-            int nro_pag_victima = entrada->nro_pagina; 
+        if (entrada->nro_frame == frame_remplazado) {
+            int nro_pag_victima = entrada->nro_pagina;
+
+            // Saco la entrada de la lista y la libero
             list_remove(tabla->paginas, j);
             free(entrada);
-            
-            // Si la tabla de páginas quedó vacía, la eliminamos
-            if(list_size(tabla->paginas) == 0) {
-                log_warning(LOGGER_WORKER, "Tabla de páginas para %s:%s vacía. Eliminando...", file, tag);
-                list_remove_element(lista_tablas_paginas, tabla);
-                free(tabla->file);
-                free(tabla->tag);
-                list_destroy(tabla->paginas);
-                free(tabla);
+
+            // Si la tabla quedó sin páginas, solo lo logueo.
+            // NO se libera la tabla ni sus strings acá.
+            if (list_size(tabla->paginas) == 0) {
+                log_warning(LOGGER_WORKER,
+                            "Tabla de páginas para %s:%s vacía (sin entradas asociadas).",
+                            file, tag);
+                tabla->ultima_pagina = -1;   // opcional: marcar como “vacía”
             }
+
             return nro_pag_victima;
         }
     }
-    log_warning(LOGGER_WORKER, "No se encontro el frame %d en la tabla %s:%s", frame_remplazado, file, tag);
+
+    log_warning(LOGGER_WORKER,
+                "No se encontró el frame %d en la tabla %s:%s",
+                frame_remplazado, file, tag);
     return -1;
 }
 
