@@ -100,7 +100,7 @@ void iniciar_conexiones() {
         log_error(LOGGER_WORKER, "No se pudo conectar con el módulo Storage");
         return;
     }
-    enviar_handshake(socket_storage, HANDSHAKE_WORKER);
+    enviar_handshake_master(socket_storage);
 
     // Iniciar hilos
     pthread_create(&hilo_com_master, NULL, manejar_comunicaciones_master, NULL);
@@ -166,8 +166,7 @@ void manejar_comu_master() {
 
             case INTERRUPCION:
                 uint32_t qid = recibir_id(socket_master);
-                log_info(LOGGER_WORKER, BLUE "INTERRUPCION recibida para la query <%d>", qid);
-                log_info(LOGGER_WORKER, GREEN "## Query <%d>: Desalojada por pedido del Master", qid);
+                log_info(LOGGER_WORKER, CYAN "INTERRUPCION recibida para la query <%d>", qid);
                 if(qid == query_ejecutandose) {
                     pthread_mutex_lock(&mutex_interrupcion);
                     hay_interrupcion = true;
@@ -260,8 +259,66 @@ void manejo_respuesta(int socket) {
     sem_post(&sem_respuesta);
 }
 
+void destruir_semaforos_y_mutexes() {
+    pthread_mutex_destroy(&mutex_interrupcion);
+    pthread_mutex_destroy(&mutex_rta);
+    pthread_mutex_destroy(&mutex_persistencia);
+
+    sem_destroy(&sem_respuesta);
+    sem_destroy(&sem_inicio);
+
+    log_info(LOGGER_WORKER, "Se destruyeron semáforos y mutexes.");
+}
+
+void limpiar_y_destruir_listas() {
+    if(list_size(lista_frames) > 0) {
+        for(int i = 0; i < list_size(lista_frames); i++) {
+            t_frame* frame = list_get(lista_frames, i);
+            free(frame->file);
+            free(frame->tag);
+            free(frame);
+        }
+        list_destroy(lista_frames);
+    }
+
+    if(list_size(lista_tablas_paginas) > 0) {
+        for(int j = 0; j < list_size(lista_tablas_paginas); j++) {
+            t_tabla_pagina* tabla = list_get(lista_tablas_paginas, j);
+            for(int k = 0; k < list_size(tabla->paginas); k++) {
+                t_entrada_tabla_pag* entrada = list_get(tabla->paginas, k);
+                free(entrada);
+            }
+            list_destroy(tabla->paginas);
+            free(tabla->file);
+            free(tabla->tag);
+            free(tabla);
+        }
+        list_destroy(lista_tablas_paginas);
+    }
+
+    log_info(LOGGER_WORKER, "Se limpiaron y destruyeron las listas.");
+}
+
 void terminar_worker() {
     log_info(LOGGER_WORKER, "Terminando el Worker...");
-    // TODO: Agregar limpieza de recursos y cierre de conexiones
+
+    // Cerrar los sockets
+    close(socket_master);
+    close(socket_storage);
+
+    // Liberar Memoria principal
+    if(memoria_interna) {
+        free(memoria_interna);
+    }
+    log_info(LOGGER_WORKER, "Memoria liberada correctamente.");
+
+    // Destruir estructuras de datos
+    destruir_semaforos_y_mutexes();
+    limpiar_y_destruir_listas();
+
+    // Liberar recursos finales
+    config_destroy(CONFIG_WORKER);
+    log_destroy(LOGGER_WORKER);
+
     exit(EXIT_SUCCESS);
 }

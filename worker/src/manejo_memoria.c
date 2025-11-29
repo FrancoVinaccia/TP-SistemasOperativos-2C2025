@@ -432,8 +432,8 @@ t_tabla_pagina* buscar_tabla_paginas(char* file, char* tag) {
 int liberar_en_tabla_pagina(char* file, char* tag, int frame_remplazado) {
     t_tabla_pagina* tabla = buscar_tabla_paginas(file, tag);
     if(tabla == NULL) {
-         log_warning(LOGGER_WORKER, "Intento de liberar frame %d de tabla %s:%s inexistente.", frame_remplazado, file, tag);
-         return -1;
+        log_warning(LOGGER_WORKER, "Intento de liberar frame %d de tabla %s:%s inexistente.", frame_remplazado, file, tag);
+        return -1;
     }
 
     for(int j=0; j < list_size(tabla->paginas); j++) {

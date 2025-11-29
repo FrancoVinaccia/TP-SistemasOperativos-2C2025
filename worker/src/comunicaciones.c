@@ -19,9 +19,12 @@ void enviar_file_tag_storage(char* file, char* tag, op_code codigo) {
     uint32_t tam_file = strlen(file) + 1;
     uint32_t tam_tag = strlen(tag) + 1;
 
-    paquete->buffer->size = sizeof(uint32_t) * 2 + tam_file + tam_tag;
+    paquete->buffer->size = sizeof(uint32_t) * 3 + tam_file + tam_tag;
     paquete->buffer->stream = malloc(paquete->buffer->size);
     int offset = 0;
+
+    memcpy(paquete->buffer->stream + offset, &query_ejecutandose, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
     memcpy(paquete->buffer->stream + offset, &tam_file, sizeof(uint32_t));
     offset += sizeof(uint32_t);
@@ -44,9 +47,12 @@ void enviar_truncate(char* file, char* tag, int tam) {
     uint32_t tam_file = strlen(file) + 1;
     uint32_t tam_tag = strlen(tag) + 1;
 
-    paquete->buffer->size = sizeof(uint32_t) * 2 + sizeof(int) + tam_file + tam_tag;
+    paquete->buffer->size = sizeof(uint32_t) * 3 + sizeof(int) + tam_file + tam_tag;
     paquete->buffer->stream = malloc(paquete->buffer->size);
     int offset = 0;
+
+    memcpy(paquete->buffer->stream + offset, &query_ejecutandose, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
     memcpy(paquete->buffer->stream + offset, &tam_file, sizeof(uint32_t));
     offset += sizeof(uint32_t);
@@ -73,9 +79,12 @@ void enviar_tag(char* file, char* tag, char* param1) {
     uint32_t tam_tag = strlen(tag) + 1;
     uint32_t tam_param1 = strlen(param1) + 1;
 
-    paquete->buffer->size = sizeof(uint32_t) * 3 + tam_file + tam_tag + tam_param1;
+    paquete->buffer->size = sizeof(uint32_t) * 4 + tam_file + tam_tag + tam_param1;
     paquete->buffer->stream = malloc(paquete->buffer->size);
     int offset = 0;
+    
+    memcpy(paquete->buffer->stream + offset, &query_ejecutandose, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
     memcpy(paquete->buffer->stream + offset, &tam_file, sizeof(uint32_t));
     offset += sizeof(uint32_t);
@@ -163,9 +172,12 @@ void pedir_pagina_storage(char* file, char* tag, int nro_pag) {
     uint32_t tam_file = strlen(file) + 1;
     uint32_t tam_tag = strlen(tag) + 1;
 
-    paquete->buffer->size = sizeof(uint32_t) * 2 + sizeof(int) + tam_file + tam_tag;
+    paquete->buffer->size = sizeof(uint32_t) * 3 + sizeof(int) + tam_file + tam_tag;
     paquete->buffer->stream = malloc(paquete->buffer->size);
     int offset = 0;
+
+    memcpy(paquete->buffer->stream + offset, &query_ejecutandose, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
     memcpy(paquete->buffer->stream + offset, &tam_file, sizeof(uint32_t));
     offset += sizeof(uint32_t);
@@ -189,9 +201,12 @@ void enviar_pagina_storage(char* file, char* tag, int nro_pag, char* contenido) 
     uint32_t tam_tag = strlen(tag) + 1;
     uint32_t tam_contenido = strlen(contenido) + 1;
 
-    paquete->buffer->size = sizeof(uint32_t) * 3 + sizeof(int) + tam_file + tam_tag + tam_contenido;
+    paquete->buffer->size = sizeof(uint32_t) * 4 + sizeof(int) + tam_file + tam_tag + tam_contenido;
     paquete->buffer->stream = malloc(paquete->buffer->size);
     int offset = 0;
+
+    memcpy(paquete->buffer->stream + offset, &query_ejecutandose, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
     memcpy(paquete->buffer->stream + offset, &tam_file, sizeof(uint32_t));
     offset += sizeof(uint32_t);

@@ -13,6 +13,9 @@ t_file_tag* deserializar_file_tag(t_buffer* buffer) {
     int offset = 0;
     t_file_tag* file_tag = malloc(sizeof(t_file_tag));
 
+    memcpy(&file_tag->qid, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
     uint32_t tam_file;
     memcpy(&tam_file, stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
@@ -43,6 +46,9 @@ t_truncate* deserializar_truncate(t_buffer* buffer) {
     void* stream = buffer->stream;
     int offset = 0;
     t_truncate* truncate = malloc(sizeof(t_truncate));
+
+    memcpy(&truncate->qid, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
     uint32_t tam_file;
     memcpy(&tam_file, stream + offset, sizeof(uint32_t));
@@ -77,6 +83,9 @@ t_inst_tag* deserializar_tag(t_buffer* buffer) {
     void* stream = buffer->stream;
     int offset = 0;
     t_inst_tag* tag = malloc(sizeof(t_inst_tag));
+
+    memcpy(&tag->qid, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
     uint32_t tam_file;
     memcpy(&tam_file, stream + offset, sizeof(uint32_t));
@@ -126,6 +135,9 @@ t_inst_flush* deserializar_flush(t_buffer* buffer) {
     int offset = 0;
     t_inst_flush* flush = malloc(sizeof(t_inst_flush));
 
+    memcpy(&flush->qid, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
     uint32_t tam_file;
     memcpy(&tam_file, stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
@@ -166,6 +178,9 @@ t_solicitud_pagina* deserializar_solicitud_pagina(t_buffer* buffer) {
     void* stream = buffer->stream;
     int offset = 0;
     t_solicitud_pagina* solicitud = malloc(sizeof(t_solicitud_pagina));
+
+    memcpy(&solicitud->qid, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
     uint32_t tam_file;
     memcpy(&tam_file, stream + offset, sizeof(uint32_t));

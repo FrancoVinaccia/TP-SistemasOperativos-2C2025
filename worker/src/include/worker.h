@@ -26,12 +26,11 @@ extern pthread_mutex_t mutex_persistencia;
 
 extern sem_t sem_respuesta;
 extern sem_t sem_inicio;
-extern bool inicio_worker;
 
-extern int respuesta_memoria;
 extern char* respuesta_contenido;
+extern bool inicio_worker;
+extern int respuesta_memoria;
 extern int paginas_a_persistir; 
-
 extern int id;
 extern bool hay_interrupcion;
 
@@ -91,6 +90,8 @@ void manejar_comu_master();
 void manejar_comu_storage();
 void manejo_respuesta(int);
 void* ejecutar_rutina_query(void*);
+void destruir_semaforos_y_mutexes();
+void limpiar_y_destruir_listas();
 void terminar_worker();
 
 #endif //WORKER_H_

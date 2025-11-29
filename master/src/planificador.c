@@ -169,12 +169,9 @@ void intentar_mover_a_execute(){
         t_query* query_ready_mayor_prioridad = query_menor_prioridad_ready(); // esta es la query esperando a ejecutar de mayor prioridad
         pthread_mutex_unlock(&mutex_cola_exec);
 
-        //log_error(LOGGER_MASTER, "query que quiere entrar: <%d> su prioridad <%d>", query_ready_mayor_prioridad->qid, query_ready_mayor_prioridad->prioridad);
-        //log_error(LOGGER_MASTER, "query en worker: <%d> su prioridad <%d>", query_exec_menor_prioridad->qid, query_exec_menor_prioridad->prioridad);
-
         if(query_ready_mayor_prioridad->prioridad < query_exec_menor_prioridad->prioridad){ // entra aca si hay que desalojar
             // hay que encontrar el worker que esta ejecutando la query de menor prioridad
-            log_info(LOGGER_MASTER, MAGENTA "Se va a desalojar la query <%d> con prioridad <%d>", query_exec_menor_prioridad->qid, query_exec_menor_prioridad->prioridad);
+            log_info(LOGGER_MASTER, CYAN "Se va a desalojar la query <%d> con prioridad <%d>", query_exec_menor_prioridad->qid, query_exec_menor_prioridad->prioridad);
             t_worker* worker_menor_prioridad = NULL;
             for(int i = 0; i < list_size(lista_workers); i++){
                 t_worker* worker_temp = list_get(lista_workers, i);
@@ -197,8 +194,6 @@ void intentar_mover_a_execute(){
                 }
             }
             pthread_mutex_unlock(&mutex_cola_exec);
-
-            log_info(LOGGER_MASTER, MAGENTA "PC de la query desalojada = <%d>", query_exec_menor_prioridad->pc);
 
             log_info(LOGGER_MASTER, GREEN "## Se desaloja la Query <%d> (<%d>) del Worker <%d> - Motivo: <PRIORIDAD>", query_exec_menor_prioridad->qid, query_exec_menor_prioridad->prioridad, worker_menor_prioridad->id);
 
@@ -289,7 +284,6 @@ void* ejecutar_temporizador(void* args) {
             if (query->prioridad > 0) { // Solo reducimos si la prioridad no es ya 0 (la más alta)
                 query->prioridad -= 1; 
 
-                // LOG OBLIGATORIO DE CAMBIO DE PRIORIDAD
                 log_info(LOGGER_MASTER, GREEN "## <%d> Cambio de prioridad: <%d> -> <%d>", 
                          query->qid, prioridad_anterior, query->prioridad);
                 

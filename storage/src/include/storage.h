@@ -23,12 +23,18 @@ extern bool storage_terminado;
 
 extern int cant_workers;
 
+extern t_list* lista_workers;
 extern t_list* lista_files;
 
 extern pthread_mutex_t mutex_bitmap;
 extern pthread_mutex_t mutex_lista_files;
 extern pthread_mutex_t mutex_delete;
 extern pthread_mutex_t mutex_flush;
+
+typedef struct {
+    uint32_t id;
+    int socket;
+} t_worker;
 
 typedef struct {
     char* file;
@@ -43,23 +49,27 @@ typedef struct {
 } t_tag;
 
 typedef struct {
+    uint32_t qid;
     char* file;
     char* tag;
 } t_file_tag;
 
 typedef struct {
+    uint32_t qid;
     char* file;
     char* tag;
     int tamanio;
 } t_truncate;
 
 typedef struct {
+    uint32_t qid;
     char* file;
     char* tag;
     char* new_tag;
 } t_inst_tag;
 
 typedef struct {
+    uint32_t qid;
     char* file;
     char* tag;
     int nro_pag;
@@ -68,6 +78,7 @@ typedef struct {
 } t_inst_flush;
 
 typedef struct {
+    uint32_t qid;
     char* file;
     char* tag;
     int nro_pag;
@@ -80,6 +91,8 @@ void iniciar_conexiones();
 void* escuchar_worker();
 int server_escuchar(char *server_name, int server_socket);
 void* procesar_conexion_worker(void* void_args);
+void destruir_semaforos_y_mutexes();
+void limpiar_y_destruir_listas();
 void terminar_storage();
 
 #endif //STORAGE_H_

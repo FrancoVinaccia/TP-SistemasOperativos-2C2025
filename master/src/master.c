@@ -514,8 +514,83 @@ void destruir_lectura(t_lectura* lec) {
     free(lec);
 }
 
+void destruir_semaforos_y_mutexes() {
+    pthread_mutex_destroy(&mutex_qid);
+    pthread_mutex_destroy(&mutex_cola_ready);
+    pthread_mutex_destroy(&mutex_cola_exec);
+    pthread_mutex_destroy(&mutex_lista_queries);
+    pthread_mutex_destroy(&mutex_lista_workers);
+    pthread_mutex_destroy(&mutex_interrupcion);
+
+    sem_destroy(&sem_interrupcion);
+    sem_destroy(&sem_inicio);
+
+    log_info(LOGGER_MASTER, "Se destruyeron semáforos y mutexes.");
+}
+
+void limpiar_y_destruir_listas() {
+    for(int i = 0; i < list_size(lista_queries); i++) {
+        t_query* q = list_get(lista_queries, i);
+        if(q->estado != EXIT) enviar_finalizacion_query(q->socket, 0);
+        pthread_mutex_destroy(&q->mutex_query);
+        free(q->path);
+        free(q);
+    }
+    list_destroy(lista_queries);
+
+    for(int j = 0; j < list_size(lista_workers); j++) {
+        t_worker* w = list_get(lista_workers, j);
+        pthread_mutex_destroy(&w->mutex_worker);
+        free(w);
+    }
+    list_destroy(lista_workers);
+
+    log_info(LOGGER_MASTER, "Se limpiaron y destruyeron las listas.");
+}
+
+void limpiar_y_destruir_colas() {
+    if(list_size(cola_ready) > 0) {
+        for(int i = 0; i < list_size(cola_ready); i++) {
+            t_query* q = list_get(cola_ready, i);
+            if(q != NULL) {
+                free(q->path);
+                pthread_mutex_destroy(&q->mutex_query);
+                free(q);
+            }
+        }
+    }
+    list_destroy(cola_ready);
+
+    if(list_size(cola_exec) > 0) {
+        for(int j = 0; j < list_size(cola_exec); j++) {
+            t_query* q = list_get(cola_exec, j);
+            if(q != NULL) {
+                free(q->path);
+                pthread_mutex_destroy(&q->mutex_query);
+                free(q);
+            }
+        }
+    }
+    list_destroy(cola_exec);
+
+    log_info(LOGGER_MASTER, "Se limpiaron y destruyeron las colas.");
+}
+
 void terminar_master(){ 
     log_info(LOGGER_MASTER, "Terminando el Master...");
-    // TODO: Agregar limpieza de recursos y cierre de conexiones
+
+    // Cerrar los sockets de servidores
+    close(socket_server_query);
+    close(socket_server_worker);
+
+    // Destruir estructuras de datos
+    destruir_semaforos_y_mutexes();
+    limpiar_y_destruir_listas();
+    limpiar_y_destruir_colas();
+
+    // Liberar recursos finales
+    config_destroy(CONFIG_MASTER);
+    log_destroy(LOGGER_MASTER); 
+
     exit(EXIT_SUCCESS);
 }

@@ -65,7 +65,7 @@ int create_file_tag(char* file, char* tag) {
     return 1;
 }
 
-int truncate_op(char* file, char* tag, int tamanio_nuevo) {
+int truncate_op(char* file, char* tag, int tamanio_nuevo, uint32_t qid) {
     t_file* s_file = buscar_file(file);
     if(s_file == NULL) {
         log_error(LOGGER_STORAGE, "No se encontro el file %s", file);
@@ -93,10 +93,10 @@ int truncate_op(char* file, char* tag, int tamanio_nuevo) {
     if(tamanio_nuevo > tamanio_actual){
         int bloques_extra = bloques_nuevos - bloques_actuales;
         log_info(LOGGER_STORAGE, "Truncate: Agrandando %s:%s a %d bytes, se agregan %d bloques extras", file, tag, tamanio_nuevo, bloques_extra);
-        return agrandar_file_tag(s_tag, bloques_actuales, bloques_extra, tamanio_nuevo);
+        return agrandar_file_tag(s_tag, bloques_actuales, bloques_extra, tamanio_nuevo, qid);
     } else if (tamanio_nuevo < tamanio_actual){
         log_info(LOGGER_STORAGE, "Truncate: Achicando %s:%s a %d bytes", file, tag, tamanio_nuevo);
-        return achicar_file_tag(s_tag, bloques_nuevos, bloques_actuales, tamanio_nuevo);
+        return achicar_file_tag(s_tag, bloques_nuevos, bloques_actuales, tamanio_nuevo, file, qid);
     } else {
         log_info(LOGGER_STORAGE, "Truncate: El tamaño de %s:%s ya es %d bytes", file, tag, tamanio_nuevo);
         return 1; 
@@ -106,7 +106,7 @@ int truncate_op(char* file, char* tag, int tamanio_nuevo) {
     return 1;
 }
 
-int agrandar_file_tag(t_tag* tag, int bloques_actuales, int bloques_extra, int tamanio_nuevo) {
+int agrandar_file_tag(t_tag* tag, int bloques_actuales, int bloques_extra, int tamanio_nuevo, uint32_t qid) {
     char path_block_0[512];
     sprintf(path_block_0, "%s/physical_blocks/block0000.dat", PUNTO_MONTAJE);
 
@@ -121,6 +121,8 @@ int agrandar_file_tag(t_tag* tag, int bloques_actuales, int bloques_extra, int t
             log_error(LOGGER_STORAGE, "Error al crear el link al bloque fisico 0 para %s", path);
             return 0;
         }
+
+        log_info(LOGGER_STORAGE, GREEN "## <%d> - <%s> Se agregó el hard link del bloque lógico <%d> al bloque físico <0>", qid, tag->tag, ultimo_bloque + i);
     }
 
     char tam_nuevo_str[32];
@@ -174,7 +176,7 @@ void agregar_bloques(t_config* config, int bloques_extras) {
     free(bloques_nuevos_str);
 }
 
-int achicar_file_tag(t_tag* tag, int bloques_nuevos, int bloques_actuales, int tamanio_nuevo) {
+int achicar_file_tag(t_tag* tag, int bloques_nuevos, int bloques_actuales, int tamanio_nuevo, char* file_name, uint32_t qid) {
     char* bloques_str_con_corchetes = config_get_string_value(tag->config, "BLOCKS");
     char* bloques_str_sin_corchetes = string_substring(bloques_str_con_corchetes, 1, strlen(bloques_str_con_corchetes) - 2);
 
@@ -189,6 +191,9 @@ int achicar_file_tag(t_tag* tag, int bloques_nuevos, int bloques_actuales, int t
         if (unlink(path_hard_link) == -1) {
             log_warning(LOGGER_STORAGE, "Error al borrar hard link: %s", path_hard_link);
             // No detenemos la ejecución, continuamos
+        } else {
+            log_info(LOGGER_STORAGE, GREEN "## <%d> - <%s>:<%s> Se eliminó el hard link del bloque lógico <%d> al bloque físico <%d>", 
+                qid, file_name, tag->tag, i, atoi(bloques_str_array[i]));
         }
 
         int nro_bloque_fisico = atoi(bloques_str_array[i]);
@@ -210,7 +215,7 @@ int achicar_file_tag(t_tag* tag, int bloques_nuevos, int bloques_actuales, int t
         // st_nlink == 1 significa que el único "link" es el archivo mismo en physical_blocks
         // Por lo tanto, el hard link que borramos era el último que apuntaba a él.
         if (st.st_nlink == 1 && nro_bloque_fisico != 0) {
-            log_info(LOGGER_STORAGE, "Bitmap: Liberando bloque fisico %d", nro_bloque_fisico);
+            log_info(LOGGER_STORAGE, GREEN "## <%d> - Bloque Físico Liberado - Número de Bloque: <%d>", qid, nro_bloque_fisico);
             marcar_bloque_en_bitmap(nro_bloque_fisico, 0); // 0 = LIBRE
         }
     }
@@ -257,7 +262,7 @@ CoW significa: buscar un bloque físico nuevo y libre, escribir el contenido all
 
 */
 
-int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_contenido) {
+int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_contenido, uint32_t qid) {
     pthread_mutex_lock(&mutex_flush);
     // 1. Validaciones iniciales (File, Tag, Status)
     t_file* s_file = buscar_file(file);
@@ -333,8 +338,6 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
         // ==========================================================
         // CAMINO A: COPY-ON-WRITE (CoW)
         // ==========================================================
-        log_info(LOGGER_STORAGE, "FLUSH CoW: %s:%s Pag %d. Bloque %d (Links: %ld). Reasignando...", 
-                 file, tag, nro_pag, nro_bloque_fisico_actual, st.st_nlink);
 
         // A.1 Buscar Bloque Nuevo
         int nro_bloque_fisico_nuevo = buscar_bloque_libre(); 
@@ -345,6 +348,8 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
             pthread_mutex_unlock(&mutex_flush);
             return 0; 
         }
+
+        log_info(LOGGER_STORAGE, "## <%d> - Bloque Físico Reservado - Número de Bloque: <%d>", qid, nro_bloque_fisico_nuevo);
 
         // A.2 LEER contenido viejo (Para preservar lo que no se sobrescribe)
         if (nro_bloque_fisico_actual == 0) {
@@ -382,17 +387,22 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
         fwrite(buffer_completo, 1, TAM_BLOQUES, bloque_nuevo);
         fclose(bloque_nuevo);
 
-        log_info(LOGGER_STORAGE, "FLUSH: Escrito en nuevo Bloque Fisico %d", nro_bloque_fisico_nuevo);
-
         // A.5 Actualizar Hard Link (Puntero Lógico)
         char path_bloque_logico[512];
         sprintf(path_bloque_logico, "%s/%06d.dat", s_tag->path_logical, nro_pag);
         
         if (unlink(path_bloque_logico) != 0) {
             log_warning(LOGGER_STORAGE, "FLUSH: Error unlink link viejo %s", path_bloque_logico);
+        } else {
+            log_info(LOGGER_STORAGE, GREEN "## <%d> - <%s>:<%s>: Se eliminó el hard link del bloque lógico <%d> al bloque físico <%d>", 
+                     qid, file, tag, nro_pag, nro_bloque_fisico_actual);
         }
+
         if (link(path_bloque_fisico_nuevo, path_bloque_logico) != 0) {
             log_error(LOGGER_STORAGE, "FLUSH: Error link nuevo %s -> %s", path_bloque_fisico_nuevo, path_bloque_logico);
+        } else {
+            log_info(LOGGER_STORAGE, GREEN "## <%d> - <%s>:<%s> Se agregó el hard link del bloque lógico <%d> al bloque físico <%d>", 
+                     qid, file, tag, nro_pag, nro_bloque_fisico_nuevo);
         }
 
         // A.6 Actualizar Metadata (Array de bloques) en memoria y disco
@@ -421,7 +431,7 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
             if (stat(path_bloque_fisico_actual, &st_old) == 0) {
                 // Si nlink == 1, significa que solo queda el archivo en physical_blocks
                 if (st_old.st_nlink == 1) {
-                    log_info(LOGGER_STORAGE, "FLUSH: Liberando bloque viejo %d (huerfano)", nro_bloque_fisico_actual);
+                    log_info(LOGGER_STORAGE, GREEN "## <%d> - Bloque Físico Liberado - Número de Bloque: <%d>", qid, nro_bloque_fisico_actual);
                     marcar_bloque_en_bitmap(nro_bloque_fisico_actual, 0);
                 }
             }
@@ -465,7 +475,8 @@ int flush_page(char* file, char* tag, int nro_pag, char* contenido, int tam_cont
     string_array_destroy(bloques_str_array);
     free(bloques_str_sin_corchetes);
 
-    log_info(LOGGER_STORAGE, "FLUSH: Fin correcto.");
+    log_info(LOGGER_STORAGE, GREEN "## <%d> - Bloque Lógico Escrito <%s>:<%s> - Número de Bloque: <%d>", qid, file, tag, nro_pag);
+
     pthread_mutex_unlock(&mutex_flush);
     return 1;
 }
@@ -575,7 +586,7 @@ int tag(char* file, char* tag, char* tag_destino) {
     //        - Crea una nueva entrada en el config de hash con el hash del contenido y el numero de bloque fisico actual
     //        - No haces nada con el bloque fisico actual
 
-int commit(char* file, char* tag) {
+int commit(char* file, char* tag, uint32_t qid) {
     t_file* s_file = buscar_file(file);
     if (s_file == NULL) {
         log_error(LOGGER_STORAGE, "COMMIT: No se encontró el file %s", file);
@@ -643,7 +654,8 @@ int commit(char* file, char* tag) {
 
             if (nro_bloque_fisico_actual != nro_bloque_fisico_existente) {
                 // El bloque actual apunta a un bloque que no es el "oficial" con ese hash
-                log_info(LOGGER_STORAGE, "Deduplicación de Bloque: %s:%s Bloque Lógico %d se reasigna de %d a %d (Hash: %s)", file, tag, i, nro_bloque_fisico_actual, nro_bloque_fisico_existente, hash);
+                log_info(LOGGER_STORAGE, GREEN "## <%d> - <%s>:<%s> Bloque Lógico <%d> se reasigna de <%d> a <%d>", 
+                    qid, file, tag, i, nro_bloque_fisico_actual, nro_bloque_fisico_existente);
 
                 // - Cambia el hard link del bloque logico para que apunte a ese bloque fisico
                 char path_bloque_logico[512];
@@ -653,10 +665,14 @@ int commit(char* file, char* tag) {
                 sprintf(path_bloque_fisico_existente, "%s/physical_blocks/block%04d.dat", PUNTO_MONTAJE, nro_bloque_fisico_existente);
 
                 unlink(path_bloque_logico); // Borra link viejo
+                log_info(LOGGER_STORAGE, GREEN "## <%d> - <%s>:<%s> Se eliminó el hard link del bloque lógico <%d> al bloque físico <%d>",
+                    qid, file, tag, i, nro_bloque_fisico_actual);
+
                 if (link(path_bloque_fisico_existente, path_bloque_logico) == -1) { // Crea link nuevo
                     log_error(LOGGER_STORAGE, "COMMIT: Error CRITICO al re-linkear bloque %d a %d", i, nro_bloque_fisico_existente);
                 }
-                log_info(LOGGER_STORAGE, "Hard Link Agregado: %s:%s bloque lógico %d al bloque físico %d", file, tag, i, nro_bloque_fisico_existente);
+                log_info(LOGGER_STORAGE, GREEN "## <%d> - <%s>:<%s> Se agregó el hard link del bloque lógico <%d> al bloque físico <%d>",
+                    qid, file, tag, i, nro_bloque_fisico_existente);
 
 
                 // - Actualiza el array en memoria para guardarlo en metadata
@@ -713,7 +729,7 @@ int commit(char* file, char* tag) {
     return 1;
 }
 
-int delete(char* file, char* tag) {
+int delete(char* file, char* tag, uint32_t qid) {
     pthread_mutex_lock(&mutex_delete);
     t_file* s_file = buscar_file(file);
     if (s_file == NULL) {
@@ -737,7 +753,7 @@ int delete(char* file, char* tag) {
     
     int tamanio = config_get_int_value(s_tag->config, "TAMAÑO");
     int bloques = tamanio / TAM_BLOQUES;
-    achicar_file_tag(s_tag, 0, bloques, 0);
+    achicar_file_tag(s_tag, 0, bloques, 0, file, qid);
 
     char path_meta[512];
     sprintf(path_meta, "%s/metadata.config", s_tag->path_tag);

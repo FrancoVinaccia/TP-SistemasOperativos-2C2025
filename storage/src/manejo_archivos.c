@@ -230,7 +230,7 @@ void crear_initial_file() {
         exit(EXIT_FAILURE);
     }
     
-    printf(GREEN "Initial file creado con tag BASE y bloque físico 0 asignado\n");
+    printf("Initial file creado con tag BASE y bloque físico 0 asignado\n");
 }
 
 int buscar_bloque_libre() {
@@ -348,6 +348,8 @@ char* obtener_contenido_pag(char* file, char* tag, int nro_pag) {
         log_error(LOGGER_STORAGE, "Lectura o Escritura fuera de rango: No se encontró el bloque lógico %d para %s:%s", nro_pag, file, tag);
         return strdup("FUERA_DEL_LIMITE");
     }
+
+    usleep(RETARDO_ACCESO_BLOQUE * 1000); // Simular retardo
 
     fseek(archivo, 0, SEEK_END);
     long tamaño = ftell(archivo);

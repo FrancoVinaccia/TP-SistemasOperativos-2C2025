@@ -22,6 +22,7 @@ pthread_t hilo_server_worker;
 bool storage_terminado = false;
 int cant_workers = 0;
 
+t_list* lista_workers;
 t_list* lista_files;
 
 pthread_mutex_t mutex_bitmap;
@@ -120,6 +121,7 @@ void iniciar_storage() {
     pthread_mutex_init(&mutex_delete, NULL);
     pthread_mutex_init(&mutex_flush, NULL);
 
+    lista_workers = list_create();
     lista_files = list_create();
 
     if(FRESH_START) {
@@ -128,7 +130,7 @@ void iniciar_storage() {
     } else {
         log_info(LOGGER_STORAGE, "Iniciando Storage en modo normal...");
         iniciar_modo_normal(string_from_format("%s/files", PUNTO_MONTAJE));
-        logear_metadatos_archivos();
+        //logear_metadatos_archivos();
     }
 }
 
@@ -209,6 +211,15 @@ void* procesar_conexion_worker(void* void_args) {
         ssize_t bytes_recibidos = recv(socket_cliente, &cod, sizeof(op_code), MSG_WAITALL);
         if (bytes_recibidos != sizeof(op_code)) {
             cant_workers--;
+            for(int i = 0; i < list_size(lista_workers); i++) {
+                t_worker* w = list_get(lista_workers, i);
+                if(w->socket == socket_cliente) {
+                    log_info(LOGGER_STORAGE, GREEN "## Se desconecta el Worker <%d> - Cantidad de Workers: <%d>", w->id, cant_workers);
+                    list_remove_and_destroy_element(lista_workers, i, free);
+                    break;
+                }
+            }
+
             if(cant_workers == 0 || storage_terminado) terminar_storage();
             break;
         }
@@ -217,15 +228,26 @@ void* procesar_conexion_worker(void* void_args) {
 
         switch(cod) {
             case HANDSHAKE_WORKER:
-                log_info(LOGGER_STORAGE, "HANDSHAKE_WORKER recibido");
+                uint32_t id_worker = recibir_entero(socket_cliente);
                 cant_workers++;
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, HANDSHAKE_STORAGE, TAM_BLOQUES);
+
+                t_worker* nuevo_worker = malloc(sizeof(t_worker));
+                nuevo_worker->id = id_worker;
+                nuevo_worker->socket = socket_cliente;
+                list_add(lista_workers, nuevo_worker);
+
+                log_info(LOGGER_STORAGE, GREEN "## Se conecta el Worker <%d> - Cantidad de Workers: <%d>", id_worker, cant_workers);
                 break;
                 
             case INST_CREATE:
                 t_file_tag* inst_create = recibir_file_tag(socket_cliente);
                 int resultado_create = create_file_tag(inst_create->file, inst_create->tag);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_CREATE, resultado_create);
+
+                if(resultado_create == 1) {
+                    log_info(LOGGER_STORAGE, GREEN "## <%d> - File Creado <%s>:<%s>", inst_create->qid, inst_create->file, inst_create->tag);
+                }
 
                 free(inst_create->file);
                 free(inst_create->tag);
@@ -234,8 +256,12 @@ void* procesar_conexion_worker(void* void_args) {
 
             case INST_TRUNCATE:
                 t_truncate* inst_truncate = recibir_truncate(socket_cliente);
-                int resultado_truncate = truncate_op(inst_truncate->file, inst_truncate->tag, inst_truncate->tamanio);
+                int resultado_truncate = truncate_op(inst_truncate->file, inst_truncate->tag, inst_truncate->tamanio, inst_truncate->qid);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TRUNCATE, resultado_truncate);
+
+                if(resultado_truncate == 1) {
+                    log_info(LOGGER_STORAGE, GREEN "## <%d> - File Truncado <%s>:<%s> - Tamaño: <%d>", inst_truncate->qid, inst_truncate->file, inst_truncate->tag, inst_truncate->tamanio);
+                }
 
                 free(inst_truncate->file);
                 free(inst_truncate->tag);
@@ -246,6 +272,11 @@ void* procesar_conexion_worker(void* void_args) {
                 t_solicitud_pagina* solicitud_pagina = recibir_solicitud_pagina(socket_cliente);
                 char* contenido = obtener_contenido_pag(solicitud_pagina->file, solicitud_pagina->tag, solicitud_pagina->nro_pag);
                 enviar_string(socket_cliente, contenido, SOLICITUD_PAGINA);
+
+                if(strcmp(contenido, "FUERA_DEL_LIMITE") != 0) {
+                    log_info(LOGGER_STORAGE, GREEN "## <%d> - Bloque Lógico Leído <%s>:<%s> - Número de Bloque: <%d>", solicitud_pagina->qid, solicitud_pagina->file, solicitud_pagina->tag, solicitud_pagina->nro_pag);
+                }
+
                 free(contenido);
 
                 free(solicitud_pagina->file);
@@ -258,6 +289,10 @@ void* procesar_conexion_worker(void* void_args) {
                 int resultado_tag = tag(inst_tag->file, inst_tag->tag, inst_tag->new_tag);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_TAG, resultado_tag);
 
+                if(resultado_tag == 1) {
+                    log_info(LOGGER_STORAGE, GREEN "## <%d> - Tag creado <%s>:<%s>", inst_tag->qid, inst_tag->file, inst_tag->new_tag);
+                }
+
                 free(inst_tag->file);
                 free(inst_tag->tag);
                 free(inst_tag->new_tag);
@@ -266,8 +301,12 @@ void* procesar_conexion_worker(void* void_args) {
 
             case INST_COMMIT:
                 t_file_tag* inst_commit = recibir_file_tag(socket_cliente);
-                int commit_result = commit(inst_commit->file, inst_commit->tag);
+                int commit_result = commit(inst_commit->file, inst_commit->tag, inst_commit->qid);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_COMMIT, commit_result);
+
+                if(commit_result == 1) {
+                    log_info(LOGGER_STORAGE, GREEN "## <%d> - Commit de File:Tag <%s>:<%s>", inst_commit->qid, inst_commit->file, inst_commit->tag);
+                }
 
                 free(inst_commit->file);
                 free(inst_commit->tag);
@@ -276,7 +315,7 @@ void* procesar_conexion_worker(void* void_args) {
 
             case INST_FLUSH:
                 t_inst_flush* inst_flush = recibir_flush(socket_cliente);
-                int flush_result = flush_page(inst_flush->file, inst_flush->tag, inst_flush->nro_pag, inst_flush->contenido, inst_flush->tam_contenido);
+                int flush_result = flush_page(inst_flush->file, inst_flush->tag, inst_flush->nro_pag, inst_flush->contenido, inst_flush->tam_contenido, inst_flush->qid);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_FLUSH, flush_result);
 
                 free(inst_flush->file);
@@ -287,9 +326,12 @@ void* procesar_conexion_worker(void* void_args) {
 
             case INST_DELETE:
                 t_file_tag* inst_delete = recibir_file_tag(socket_cliente);
-                log_info(LOGGER_STORAGE, CYAN "INST_DELETE recibido para %s:%s", inst_delete->file, inst_delete->tag);
-                int delete_result = delete(inst_delete->file, inst_delete->tag);
+                int delete_result = delete(inst_delete->file, inst_delete->tag, inst_delete->qid);
                 enviar_respuesta(socket_cliente, LOGGER_STORAGE, INST_DELETE, delete_result);
+
+                if(delete_result == 1) {
+                    log_info(LOGGER_STORAGE, GREEN "## <%d> - Tag Eliminado <%s>:<%s>", inst_delete->qid, inst_delete->file, inst_delete->tag);
+                }
 
                 free(inst_delete->file);
                 free(inst_delete->tag);
@@ -304,8 +346,55 @@ void* procesar_conexion_worker(void* void_args) {
     return NULL;
 }
 
+void destruir_semaforos_y_mutexes() {
+    pthread_mutex_destroy(&mutex_bitmap);
+    pthread_mutex_destroy(&mutex_lista_files);
+    pthread_mutex_destroy(&mutex_delete);
+    pthread_mutex_destroy(&mutex_flush);
+
+    log_info(LOGGER_STORAGE, "Se destruyeron semáforos y mutexes.");
+}
+
+void limpiar_y_destruir_listas() {
+    for(int i = 0; i < list_size(lista_workers); i++) {
+        t_worker* w = list_get(lista_workers, i);
+        free(w);
+    }
+    list_destroy(lista_workers);
+
+    for(int i = 0; i < list_size(lista_files); i++) {
+        t_file* f = list_get(lista_files, i);
+        free(f->file);
+        for(int j = 0; j < list_size(f->tags); j++) {
+            t_tag* t = list_get(f->tags, j);
+            free(t->tag);
+            free(t->path_tag);
+            free(t->path_logical);
+            config_destroy(t->config);
+            free(t);
+        }
+        list_destroy(f->tags);
+        free(f);
+    }
+    list_destroy(lista_files);
+
+    log_info(LOGGER_STORAGE, "Se limpiaron y destruyeron las listas.");
+}
+
 void terminar_storage() {
     log_info(LOGGER_STORAGE, "Terminando el Storage...");
-    // TODO: Agregar limpieza de recursos y cierre de conexiones
+
+    // Cerrar los sockets de servidores
+    close(socket_server_worker);
+    close(socket_worker);
+
+    // Destruir estructuras de datos
+    destruir_semaforos_y_mutexes();
+    limpiar_y_destruir_listas();
+
+    // Liberar recursos finales
+    config_destroy(CONFIG_STORAGE);
+    log_destroy(LOGGER_STORAGE); 
+
     exit(EXIT_SUCCESS);
 }

@@ -66,7 +66,7 @@ bool check_interrupt(uint32_t id, int pc) {
     if(hay_interrupcion) {
         hay_interrupcion = false;
         enviar_query_interrupt(id, pc);
-        log_info(LOGGER_WORKER, BLUE "Llego una interrupcion para la query <%d>, se termina la ejecucion", id);
+        log_info(LOGGER_WORKER, GREEN "## Query <%d>: Desalojada por pedido del Master", id);
         return true;
     } else if (fin_query) {
         fin_query = false;

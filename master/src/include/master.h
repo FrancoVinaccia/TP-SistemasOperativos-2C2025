@@ -24,15 +24,12 @@ extern bool inicio_master;
 
 extern t_list* cola_ready;
 extern t_list* cola_exec;
-
-extern pthread_mutex_t mutex_qid;
-
-extern pthread_mutex_t mutex_cola_ready;
-extern pthread_mutex_t mutex_cola_exec;
-
 extern t_list* lista_queries;
 extern t_list* lista_workers;
 
+extern pthread_mutex_t mutex_qid;
+extern pthread_mutex_t mutex_cola_ready;
+extern pthread_mutex_t mutex_cola_exec;
 extern pthread_mutex_t mutex_lista_queries;
 extern pthread_mutex_t mutex_lista_workers;
 extern pthread_mutex_t mutex_interrupcion;
@@ -92,6 +89,9 @@ uint32_t asignar_qid();
 void intentar_mover_a_execute();
 void m_w(t_worker*);
 void destruir_lectura(t_lectura*);
+void destruir_semaforos_y_mutexes();
+void limpiar_y_destruir_listas();
+void limpiar_y_destruir_colas();
 void terminar_master();
 
 #endif /* MASTER_H_ */
