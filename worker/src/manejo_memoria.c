@@ -196,6 +196,14 @@ int traducir_direccion(char* file, char* tag, int nro_pagina) {
         }
     }
 
+    log_info(LOGGER_WORKER, "& ===================================");
+    for(int i=0; i < 3; i++) {
+        t_frame* f = list_get(lista_frames, i);
+
+        log_info(LOGGER_WORKER, "& Marco <%d>, Uso <%d>, Modif <%d>", i, f->bit_uso, f->bit_modificado);
+    }
+    log_info(LOGGER_WORKER, "& Posicion Clock <%d>", posicion_clock);
+
     // 3. Si la entrada no existe (Page Fault)
     if (entrada == NULL) {
         log_info(LOGGER_WORKER, GREEN "Query <%d>: - Memoria_Miss - File: <%s> - Tag: <%s> - Pagina: <%d>", 
@@ -285,6 +293,11 @@ int obtener_frame_disponible(t_tabla_pagina* tabla, int nro_pagina) {
             if (frame->file == NULL) { // NULL indica que está libre
                 log_warning(LOGGER_WORKER, "Asignando frame libre %d", i);
                 frames_desponibles--;
+                if(posicion_clock == frames_totales - 1) {
+                    posicion_clock = 0;
+                } else {
+                    posicion_clock += 1;
+                }
                 return i; // Retorna el nro_frame libre
             }
         }
@@ -487,105 +500,35 @@ int obtener_indice_lru() {
     return victima;
 }
 
-
-/**
- * @brief Algoritmo de reemplazo CLOCK-M.
- * @return El índice (nro_frame) de la víctima.
- */
-//int obtener_indice_clock_m(){
-//    int vueltas = 0;
-//    int pos_inicial = posicion_clock;
-//    while(true) {
-//        if (posicion_clock == frames_totales) {
-//            posicion_clock = 0;
-//        }
-//
-//        t_frame* pag = list_get(lista_frames, posicion_clock);
-//
-//        // Vuelta 1: Buscar (0,0)
-//        if (vueltas == 0) {
-//            if (pag->bit_uso == 0 && pag->bit_modificado == 0) {
-//                log_info(LOGGER_WORKER, "CLOCK-M: víctima (0,0) en pos %d", posicion_clock);
-//                return posicion_clock++;
-//            }
-//        } 
-//        // Vuelta 2: Buscar (0,1), seteando U=0
-//        else if (vueltas == 1) {
-//            if (pag->bit_uso == 0 && pag->bit_modificado == 1) {
-//                log_info(LOGGER_WORKER, "CLOCK-M: víctima (0,1) en pos %d", posicion_clock);
-//                return posicion_clock++;
-//            }
-//            pag->bit_uso = 0; // Seteamos bit de uso en 0
-//        } 
-//        // Si dimos 2 vueltas completas (vueltas == 2), 
-//        // volvemos a empezar desde la Vuelta 1 (vueltas = 0).
-//        // (El bucle se repite hasta encontrar (0,0) o (0,1))
-//        else { 
-//            vueltas = 0;
-//            continue; // Re-evaluar la pos 0 con la lógica de vueltas=0
-//        }
-//
-//        posicion_clock++;
-//    }
-//}
-
-
-
 int obtener_indice_clock_m(){
-    // El algoritmo CLOCK-M realiza dos recorridos (vueltas) por la lista de marcos.
-    // Primer recorrido (vueltas=0): Busca (U=0, M=0).
-    // Segundo recorrido (vueltas=1): Busca (U=0, M=1) y pone U=0 en todas las que pasa.
-    // Si no encuentra, vuelve a intentar el recorrido 1 (U=0, M=0), que ahora sí tendrá candidatos.
-
-    for(int vueltas = 0; vueltas < 2; vueltas++) {
-        for (int i = 0; i < frames_totales; i++) {
-            
-            // Reajusta el puntero después de dar una vuelta completa
-            if (posicion_clock == frames_totales) {
-                posicion_clock = 0;
+    int vueltas = 0;
+    
+    while(true) {
+        if (posicion_clock == frames_totales) {
+            posicion_clock = 0;
+            if(vueltas == 2) {
+                vueltas = 0; 
+            } else {
+                vueltas++;
             }
-
-            t_frame* pag = list_get(lista_frames, posicion_clock);
-
-            if (pag->file == NULL) { // No debería pasar si usamos frames_desponibles, pero es un safety check
-                 posicion_clock++;
-                 continue;
-            }
-
-            // FASE 1 (vueltas == 0): Buscar (U=0, M=0)
-            if (vueltas == 0) {
-                if (pag->bit_uso == 0 && pag->bit_modificado == 0) {
-                    log_info(LOGGER_WORKER, "CLOCK-M: víctima (0,0) en pos %d", posicion_clock);
-                    return posicion_clock++;
-                }
-            } 
-            // FASE 2 (vueltas == 1): Buscar (U=0, M=1) y resetear U en todas
-            else if (vueltas == 1) {
-                if (pag->bit_uso == 0 && pag->bit_modificado == 1) {
-                    log_info(LOGGER_WORKER, "CLOCK-M: víctima (0,1) en pos %d", posicion_clock);
-                    return posicion_clock++;
-                }
-                
-                // Reseteamos el bit de uso (U) para preparar la siguiente vuelta (Fase 1)
-                pag->bit_uso = 0;
-            }
-            
-            posicion_clock++;
         }
+
+        t_frame* frame = list_get(lista_frames, posicion_clock);
+
+        if (vueltas == 0) {
+            if (frame->bit_uso == 0 && frame->bit_modificado == 0) {
+                log_info(LOGGER_WORKER, "CLOCK-M: reemplazo por U=0 M=0 en pos %d", posicion_clock);
+                return posicion_clock++;
+            }
+        } else if (vueltas == 1) {
+            if (frame->bit_uso == 0 && frame->bit_modificado == 1) {
+                log_info(LOGGER_WORKER, "CLOCK-M: reemplazo por U=0 M=1 en pos %d", posicion_clock);
+                return posicion_clock++;
+            }
+        } else {
+            frame->bit_uso = 0;
+        }
+
+        posicion_clock++;
     }
-    
-    // Si damos 2 vueltas completas y no encontramos nada, el algoritmo debe estar en (1,1).
-    // Ya reseteamos todos los bits U a 0 en la segunda vuelta,
-    // por lo tanto, la próxima ejecución (fuera de este loop) encontrará a la primera página que vea
-    // en la nueva Ronda 1 (que ahora tiene U=0).
-    // Para fines prácticos, podemos devolver la posición actual ya que el loop ha forzado U=0 en todos.
-    // Sin embargo, para cumplir estrictamente la lógica de las dos rondas, deberíamos haber encontrado a la víctima
-    // en alguna de las 2*frames_totales iteraciones.
-    
-    // Si llega aquí, significa que dimos dos vueltas completas. La posición_clock apunta a donde finalizó el segundo bucle.
-    // La página en posicion_clock-1 (o la última que evaluamos) será nuestra víctima en la siguiente iteración.
-    // Por simplicidad y para evitar bucles infinitos en el while(true) original, aquí retornamos la última posición.
-    
-    // Devolvemos el último marco evaluado (que tiene U=0 y M=1, o M=0 si fue reseteado).
-    return (posicion_clock == 0) ? frames_totales - 1 : posicion_clock - 1;
 }

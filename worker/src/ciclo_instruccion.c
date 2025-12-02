@@ -8,7 +8,7 @@ void ejecutar_ciclo_instruccion(t_query* query){
         t_instruccion* instruccion = query_interpreter(query);
         
         execute(query, instruccion);
-
+        
         if(check_interrupt(query->id, query->pc)) break;
     }
 }
