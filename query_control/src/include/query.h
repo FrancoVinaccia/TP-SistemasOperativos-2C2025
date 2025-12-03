@@ -25,6 +25,7 @@ void inicializar_config(char* arg);
 void iniciar_conexiones();
 void* manejar_comunicaciones_master();
 void manejar_comu_master();
+void manejar_errores();
 void terminar_query();
 
 #endif /* QUETRY_H_ */

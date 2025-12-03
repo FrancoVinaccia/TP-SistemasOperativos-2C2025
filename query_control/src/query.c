@@ -100,7 +100,7 @@ void manejar_comu_master() {
                 if(estado == 1) {
                     log_info(LOGGER_QUERY, GREEN "## Query Finalizada - <EXITO>");
                 } else {
-                    log_error(LOGGER_QUERY, "## Query Finalizada - <ERROR>");
+                    manejar_errores();
                 }
 
                 terminar_query();
@@ -112,6 +112,14 @@ void manejar_comu_master() {
         }
 
     }
+}
+
+void manejar_errores() {
+    if(strcmp(query, "ESCRITURA_ARCHIVO_COMMITED") == 0) log_error(LOGGER_QUERY, "## Query Finalizada - <ESCRITURA_ARCHIVO_COMMITED>");
+    else if(strcmp(query, "FILE_EXISTENTE") == 0) log_error(LOGGER_QUERY, "## Query Finalizada - <FILE_EXISTENTE>");
+    else if(strcmp(query, "LECTURA_FUERA_DEL_LIMITE") == 0) log_error(LOGGER_QUERY, "## Query Finalizada - <LECTURA_FUERA_DEL_LIMITE>");
+    else if(strcmp(query, "TAG_EXISTENTE") == 0) log_error(LOGGER_QUERY, "## Query Finalizada - <TAG_EXISTENTE>");
+    else log_error(LOGGER_QUERY, "## Query Finalizada - <ERROR>");
 }
 
 void terminar_query() {

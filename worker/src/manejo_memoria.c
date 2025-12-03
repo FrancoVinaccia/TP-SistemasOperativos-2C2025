@@ -196,14 +196,6 @@ int traducir_direccion(char* file, char* tag, int nro_pagina) {
         }
     }
 
-    log_info(LOGGER_WORKER, "& ===================================");
-    for(int i=0; i < 3; i++) {
-        t_frame* f = list_get(lista_frames, i);
-
-        log_info(LOGGER_WORKER, "& Marco <%d>, Uso <%d>, Modif <%d>", i, f->bit_uso, f->bit_modificado);
-    }
-    log_info(LOGGER_WORKER, "& Posicion Clock <%d>", posicion_clock);
-
     // 3. Si la entrada no existe (Page Fault)
     if (entrada == NULL) {
         log_info(LOGGER_WORKER, GREEN "Query <%d>: - Memoria_Miss - File: <%s> - Tag: <%s> - Pagina: <%d>", 
