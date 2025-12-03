@@ -293,11 +293,9 @@ int obtener_frame_disponible(t_tabla_pagina* tabla, int nro_pagina) {
             if (frame->file == NULL) { // NULL indica que está libre
                 log_warning(LOGGER_WORKER, "Asignando frame libre %d", i);
                 frames_desponibles--;
-                if(posicion_clock == frames_totales - 1) {
-                    posicion_clock = 0;
-                } else {
-                    posicion_clock += 1;
-                }
+                
+                posicion_clock = (i + 1) % frames_totales; 
+                
                 return i; // Retorna el nro_frame libre
             }
         }
@@ -499,7 +497,7 @@ int obtener_indice_lru() {
     }
     return victima;
 }
-
+/*
 int obtener_indice_clock_m(){
     int vueltas = 0;
     
@@ -531,4 +529,85 @@ int obtener_indice_clock_m(){
 
         posicion_clock++;
     }
+}*/
+
+int obtener_indice_clock_m(){
+    int indice_inicio = posicion_clock;
+    
+    // PASO 1: Buscar (U=0, M=0) - Dejar 'U' intacto
+    log_info(LOGGER_WORKER, "CLOCK-M - PASO 1: Buscando (U=0, M=0) sin resetear bits.");
+    
+    do {
+        t_frame* frame = list_get(lista_frames, posicion_clock);
+        
+        if (frame->bit_uso == 0 && frame->bit_modificado == 0) {
+            log_info(LOGGER_WORKER, "CLOCK-M: Reemplazo - Clase (0, 0) encontrada en pos %d", posicion_clock);
+            
+            int victima_encontrada = posicion_clock;
+            posicion_clock = (posicion_clock + 1) % frames_totales; // Avanzar el puntero
+            return victima_encontrada;
+        }
+
+        posicion_clock = (posicion_clock + 1) % frames_totales;
+    } while (posicion_clock != indice_inicio);
+
+
+    // PASO 2: Buscar (U=0, M=1) - Cambiar U -> 0 si no es la víctima
+    log_info(LOGGER_WORKER, "CLOCK-M - PASO 2: Buscando (U=0, M=1) y reseteando U=1 a U=0.");
+    
+    do {
+        t_frame* frame = list_get(lista_frames, posicion_clock);
+
+        if (frame->bit_uso == 0 && frame->bit_modificado == 1) {
+            log_info(LOGGER_WORKER, "CLOCK-M: Reemplazo - Clase (0, 1) encontrada en pos %d", posicion_clock);
+            
+            int victima_encontrada = posicion_clock;
+            posicion_clock = (posicion_clock + 1) % frames_totales; // Avanzar el puntero
+            return victima_encontrada;
+        }
+        
+        // Si el bit de uso era 1, lo ponemos a 0.
+        if (frame->bit_uso == 1) {
+             log_info(LOGGER_WORKER, "CLOCK-M: Reset U en pos %d. (Antes U=1)", posicion_clock);
+            frame->bit_uso = 0;
+        }
+
+        posicion_clock = (posicion_clock + 1) % frames_totales;
+    } while (posicion_clock != indice_inicio);
+
+
+    // PASO 3: Si el paso 2 falla, volver al paso 1
+    log_info(LOGGER_WORKER, "CLOCK-M - PASO 3: Volviendo al Paso 1 (Búsqueda forzada).");
+    do {
+        t_frame* frame = list_get(lista_frames, posicion_clock);
+        
+        if (frame->bit_uso == 0 && frame->bit_modificado == 0) {
+            log_info(LOGGER_WORKER, "CLOCK-M: Reemplazo FORZADO - Clase (0, 0) encontrada en pos %d", posicion_clock);
+            
+            int victima_encontrada = posicion_clock;
+            posicion_clock = (posicion_clock + 1) % frames_totales;
+            return victima_encontrada;
+        }
+
+        posicion_clock = (posicion_clock + 1) % frames_totales;
+    } while (posicion_clock != indice_inicio);
+
+    // PASO 3: Si el paso 3 falla, volver al paso 2
+    do {
+        t_frame* frame = list_get(lista_frames, posicion_clock);
+        
+        if (frame->bit_uso == 0 && frame->bit_modificado == 1) {
+            log_info(LOGGER_WORKER, "CLOCK-M: Reemplazo FORZADO - Clase (0, 1) encontrada en pos %d", posicion_clock);
+            
+            int victima_encontrada = posicion_clock;
+            posicion_clock = (posicion_clock + 1) % frames_totales;
+            return victima_encontrada;
+        }
+
+        posicion_clock = (posicion_clock + 1) % frames_totales;
+    } while (posicion_clock != indice_inicio);
+
+
+    log_error(LOGGER_WORKER, "CLOCK-M: Error Lógico - No se encontró víctima después de 2 vueltas forzadas.");
+    return -1;
 }
