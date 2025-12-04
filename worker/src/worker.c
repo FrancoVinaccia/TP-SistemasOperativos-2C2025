@@ -22,6 +22,7 @@ pthread_t hilo_com_storage;
 pthread_mutex_t mutex_interrupcion;
 pthread_mutex_t mutex_rta;
 pthread_mutex_t mutex_persistencia;
+pthread_mutex_t mutex_instante;
 
 sem_t sem_respuesta;
 sem_t sem_inicio;
@@ -263,6 +264,8 @@ void destruir_semaforos_y_mutexes() {
     pthread_mutex_destroy(&mutex_interrupcion);
     pthread_mutex_destroy(&mutex_rta);
     pthread_mutex_destroy(&mutex_persistencia);
+    pthread_mutex_destroy(&mutex_instante);
+
 
     sem_destroy(&sem_respuesta);
     sem_destroy(&sem_inicio);

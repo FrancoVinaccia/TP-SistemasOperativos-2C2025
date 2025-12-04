@@ -23,6 +23,7 @@ extern pthread_t hilo_com_storage;
 extern pthread_mutex_t mutex_interrupcion;
 extern pthread_mutex_t mutex_rta;
 extern pthread_mutex_t mutex_persistencia;
+extern pthread_mutex_t mutex_instante;
 
 extern sem_t sem_respuesta;
 extern sem_t sem_inicio;
@@ -51,7 +52,7 @@ typedef struct {
 typedef struct {
     char* file;
     char* tag;
-    time_t ultimo_acceso;   // Para algoritmo LRU
+    int ultimo_acceso;   // Para algoritmo LRU
     int bit_uso;                // Para algoritmo CLOCK-M
     int bit_modificado;         // Para algoritmo CLOCK-M
 } t_frame;

@@ -8,6 +8,7 @@ extern int frames_totales;
 extern int posicion_clock;
 extern t_list* lista_frames;
 extern t_list* lista_tablas_paginas;
+extern int instante;
 
 void iniciar_memoria();
 int read_mem(char*, char*, int, int);
@@ -23,6 +24,7 @@ t_tabla_pagina* buscar_tabla_paginas(char*, char*);
 int liberar_en_tabla_pagina(char*, char*, int);
 int obtener_indice_lru();
 int obtener_indice_clock_m();
+int asignar_instante();
 
 // t_tabla_pagina* remplazo_paginas(char*, char*, int);
 // int asignar_frame_remplazo(t_tabla_pagina*);

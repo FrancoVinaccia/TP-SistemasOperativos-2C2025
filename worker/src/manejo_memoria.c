@@ -5,6 +5,7 @@ int TAM_BLOQUE;
 int frames_desponibles;
 int frames_totales;
 int posicion_clock = 0;
+int instante = 0;
 t_list* lista_frames;
 t_list* lista_tablas_paginas;
 
@@ -71,7 +72,7 @@ int read_mem(char* file, char* tag, int base, int size) {
         // 5. Actualizar metadatos del frame (LRU / CLOCK)
         t_frame* frame = list_get(lista_frames, nro_frame);
         frame->bit_uso = 1;
-        frame->ultimo_acceso = time(NULL);
+        frame->ultimo_acceso = asignar_instante();
 
         log_info(LOGGER_WORKER, GREEN "Query <%d>: Acción: <LEER> Dirección Física: %p (Frame %d, Offset %d) - %d bytes leídos", 
                  query_ejecutandose, direccion_fisica_origen, nro_frame, offset_en_pagina, bytes_a_leer_ahora);
@@ -124,7 +125,7 @@ int write_mem(char* file, char* tag, int base, char* contenido) {
         t_frame* frame = list_get(lista_frames, nro_frame);
         frame->bit_uso = 1;
         frame->bit_modificado = 1; // <- Marcado como "dirty"
-        frame->ultimo_acceso = time(NULL);
+        frame->ultimo_acceso = asignar_instante();
 
         log_info(LOGGER_WORKER, GREEN "Query <%d>: Acción: <ESCRIBIR> Dirección Física: %p (Frame %d, Offset %d) - Valor: %.*s", 
                  query_ejecutandose, direccion_fisica_destino, nro_frame, offset_en_pagina, bytes_a_escribir_ahora, (char*)direccion_fuente_contenido);
@@ -262,7 +263,7 @@ int manejar_page_fault(t_tabla_pagina* tabla, int nro_pagina) {
     t_frame* frame = list_get(lista_frames, nro_frame_asignado);
     frame->file = strdup(tabla->file);
     frame->tag = strdup(tabla->tag);
-    frame->ultimo_acceso = time(NULL);
+    frame->ultimo_acceso = asignar_instante();
     frame->bit_uso = 1;       // Recién cargado, se marca como usado
     frame->bit_modificado = 0; // Recién cargado, está limpio
 
@@ -469,64 +470,32 @@ int liberar_en_tabla_pagina(char* file, char* tag, int frame_remplazado) {
     return -1;
 }
 
-/**
- * @brief Algoritmo de reemplazo LRU.
- * @return El índice (nro_frame) de la víctima.
- */
 int obtener_indice_lru() {
     // Actualizado hace mas tiempo = time_t mas chico
-    time_t tiempo_mas_viejo = -1;
-    int victima = -1;
 
-    for(int i=0; i < frames_totales; i++) {
-        t_frame* entrada = list_get(lista_frames, i);
-        
-        // Primera iteración o encontramos uno más viejo
-        if (victima == -1 || (entrada->ultimo_acceso < tiempo_mas_viejo)) {
-            tiempo_mas_viejo = entrada->ultimo_acceso;
+    t_frame* entrada_cero = list_get(lista_frames, 0);
+    int victima = 0;
+    int instante_mas_viejo = entrada_cero->ultimo_acceso;
+    log_info(LOGGER_WORKER, CYAN "& ==========================================");
+    log_info(LOGGER_WORKER, CYAN "& LRU - Frame %d - Último acceso: %d", 0, instante_mas_viejo);
+
+    for(int i=1; i < frames_totales; i++) {
+        t_frame* frame = list_get(lista_frames, i);
+        log_info(LOGGER_WORKER, CYAN "& LRU - Frame %d - Último acceso: %d", i, frame->ultimo_acceso);
+
+        if (frame->ultimo_acceso < instante_mas_viejo) {
+            instante_mas_viejo = frame->ultimo_acceso;
             victima = i;
         }
     }
     return victima;
 }
-/*
-int obtener_indice_clock_m(){
-    int vueltas = 0;
-    
-    while(true) {
-        if (posicion_clock == frames_totales) {
-            posicion_clock = 0;
-            if(vueltas == 2) {
-                vueltas = 0; 
-            } else {
-                vueltas++;
-            }
-        }
 
-        t_frame* frame = list_get(lista_frames, posicion_clock);
-
-        if (vueltas == 0) {
-            if (frame->bit_uso == 0 && frame->bit_modificado == 0) {
-                log_info(LOGGER_WORKER, "CLOCK-M: reemplazo por U=0 M=0 en pos %d", posicion_clock);
-                return posicion_clock++;
-            }
-        } else if (vueltas == 1) {
-            if (frame->bit_uso == 0 && frame->bit_modificado == 1) {
-                log_info(LOGGER_WORKER, "CLOCK-M: reemplazo por U=0 M=1 en pos %d", posicion_clock);
-                return posicion_clock++;
-            }
-        } else {
-            frame->bit_uso = 0;
-        }
-
-        posicion_clock++;
-    }
-}*/
 
 int obtener_indice_clock_m(){
     int indice_inicio = posicion_clock;
     
-    // PASO 1: Buscar (U=0, M=0) - Dejar 'U' intacto
+    // PASO 1: Buscar (U=0, M=0) - Dejar 'U' intacto 
     log_info(LOGGER_WORKER, "CLOCK-M - PASO 1: Buscando (U=0, M=0) sin resetear bits.");
     
     do {
@@ -602,4 +571,11 @@ int obtener_indice_clock_m(){
 
     log_error(LOGGER_WORKER, "CLOCK-M: Error Lógico - No se encontró víctima después de 2 vueltas forzadas.");
     return -1;
+}
+
+int asignar_instante() {
+    pthread_mutex_lock(&mutex_instante);
+    instante++;
+    pthread_mutex_unlock(&mutex_instante);
+    return instante;
 }
