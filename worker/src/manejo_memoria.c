@@ -476,12 +476,9 @@ int obtener_indice_lru() {
     t_frame* entrada_cero = list_get(lista_frames, 0);
     int victima = 0;
     int instante_mas_viejo = entrada_cero->ultimo_acceso;
-    log_info(LOGGER_WORKER, CYAN "& ==========================================");
-    log_info(LOGGER_WORKER, CYAN "& LRU - Frame %d - Último acceso: %d", 0, instante_mas_viejo);
 
     for(int i=1; i < frames_totales; i++) {
         t_frame* frame = list_get(lista_frames, i);
-        log_info(LOGGER_WORKER, CYAN "& LRU - Frame %d - Último acceso: %d", i, frame->ultimo_acceso);
 
         if (frame->ultimo_acceso < instante_mas_viejo) {
             instante_mas_viejo = frame->ultimo_acceso;
