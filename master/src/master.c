@@ -292,7 +292,11 @@ void* procesar_conexion_worker(void* void_args) {
             }
             pthread_mutex_unlock(&mutex_lista_workers);
 
-            pthread_mutex_lock(&mutex_cola_exec);
+            
+            int resultado = pthread_mutex_trylock(&mutex_cola_exec);
+            if(resultado == EBUSY) {
+                usleep(1000); // Esperar 1 ms antes de reintentar
+            }
             if(!worker_desconectado->libre){ // si tiene query ejecutando la finalizo y aviso a qc
                 for (int i = 0; i < list_size(cola_exec); i++){
                     t_query* q = list_get(cola_exec,i);
@@ -355,10 +359,8 @@ void* procesar_conexion_worker(void* void_args) {
                 log_info(LOGGER_MASTER, GREEN "## Se terminó la Query <%d> en el Worker <%d>", id_query, worker_del_query->id);
 
                 t_query* query_finalizada;
-                log_info(LOGGER_MASTER, "antes del lock");
 
                 pthread_mutex_lock(&mutex_cola_exec);
-                log_info(LOGGER_MASTER, "despues del lock");
                 for(int i = 0; i < list_size(cola_exec); i++){
                     t_query* act = list_get(cola_exec,i);
                     if(act->qid == id_query){
