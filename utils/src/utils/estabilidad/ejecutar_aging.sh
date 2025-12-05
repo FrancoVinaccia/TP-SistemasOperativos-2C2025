@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # 1. Nos movemos a la carpeta del binario (Ajusta la ruta si es necesario)
-cd /home/utnso/tp-2025-2c-SrtHaters/query_control/bin/
+cd /home/utnso/so-deploy/tp-2025-2c-SrtHaters/query_control/bin/
 
 # Verificación de seguridad
 if [ ! -f "./query_control" ]; then
