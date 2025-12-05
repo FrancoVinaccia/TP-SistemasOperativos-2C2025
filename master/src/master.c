@@ -293,10 +293,7 @@ void* procesar_conexion_worker(void* void_args) {
             pthread_mutex_unlock(&mutex_lista_workers);
 
             
-            int resultado = pthread_mutex_trylock(&mutex_cola_exec);
-            if(resultado == EBUSY) {
-                usleep(1000); // Esperar 1 ms antes de reintentar
-            }
+            pthread_mutex_lock(&mutex_cola_exec);
             if(!worker_desconectado->libre){ // si tiene query ejecutando la finalizo y aviso a qc
                 for (int i = 0; i < list_size(cola_exec); i++){
                     t_query* q = list_get(cola_exec,i);
@@ -360,7 +357,10 @@ void* procesar_conexion_worker(void* void_args) {
 
                 t_query* query_finalizada;
 
-                pthread_mutex_lock(&mutex_cola_exec);
+                int resultado = pthread_mutex_trylock(&mutex_cola_exec);
+                if(resultado == EBUSY) {
+                    usleep(2000); // Esperar 2 ms antes de reintentar
+                }
                 for(int i = 0; i < list_size(cola_exec); i++){
                     t_query* act = list_get(cola_exec,i);
                     if(act->qid == id_query){
