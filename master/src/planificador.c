@@ -135,6 +135,8 @@ void ejecutar_query(t_worker* worker, t_query* query){
 
 void intentar_mover_a_execute(){
     bool encontro_worker_libre = false;
+
+    pthread_mutex_lock(&mutex_lista_workers);
     for(int i = 0; i < list_size(lista_workers); i++){
         t_worker* worker = list_get(lista_workers, i);
         pthread_mutex_lock(&worker->mutex_worker);
@@ -144,6 +146,7 @@ void intentar_mover_a_execute(){
                 log_warning(LOGGER_MASTER, "No hay procesos en READY ni en EXECUTE"); 
                 log_warning(LOGGER_MASTER, "Se termina el programa");
                 pthread_mutex_unlock(&worker->mutex_worker);
+                pthread_mutex_unlock(&mutex_lista_workers);
 
                 terminar_master();
                 return;
@@ -157,6 +160,8 @@ void intentar_mover_a_execute(){
         }
         pthread_mutex_unlock(&worker->mutex_worker);
     }
+    pthread_mutex_unlock(&mutex_lista_workers);
+    
     if(encontro_worker_libre) {
         return;
     } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0 && list_size(cola_ready) > 0 && TIEMPO_AGING != 0) {

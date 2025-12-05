@@ -292,9 +292,9 @@ void* procesar_conexion_worker(void* void_args) {
             }
             pthread_mutex_unlock(&mutex_lista_workers);
 
-            
-            pthread_mutex_lock(&mutex_cola_exec);
+            t_query* queri_que_esta_rompindo_todo_por_un_deadlock = NULL;
             if(!worker_desconectado->libre){ // si tiene query ejecutando la finalizo y aviso a qc
+                pthread_mutex_lock(&mutex_cola_exec);
                 for (int i = 0; i < list_size(cola_exec); i++){
                     t_query* q = list_get(cola_exec,i);
                     if(worker_desconectado->qid_ejecutando == q->qid) {
@@ -302,12 +302,15 @@ void* procesar_conexion_worker(void* void_args) {
                         pthread_mutex_lock(&q->mutex_query);
                         q->estado = EXIT;
                         pthread_mutex_unlock(&q->mutex_query);
-                        enviar_finalizacion_query(q->socket, 0);
+                        queri_que_esta_rompindo_todo_por_un_deadlock = q;
                         break;
                     }
                 }
+                pthread_mutex_unlock(&mutex_cola_exec);
             }
-            pthread_mutex_unlock(&mutex_cola_exec);
+            if(queri_que_esta_rompindo_todo_por_un_deadlock != NULL) {
+                enviar_finalizacion_query(queri_que_esta_rompindo_todo_por_un_deadlock->socket, 0);
+            }
 
             if(list_size(lista_workers) == 0) {
                 terminar_master();
@@ -357,29 +360,17 @@ void* procesar_conexion_worker(void* void_args) {
 
                 t_query* query_finalizada;
 
-                int resultado = pthread_mutex_trylock(&mutex_cola_exec);
-                if(resultado == EBUSY) {
-                    usleep(2000); // Esperar 2 ms antes de reintentar
-                    for(int i = 0; i < list_size(cola_exec); i++){
-                        t_query* act = list_get(cola_exec,i);
-                        if(act->qid == id_query){
-                            query_finalizada = act;
-                            list_remove(cola_exec,i);
-                            break;
-                        }
+                pthread_mutex_lock(&mutex_cola_exec);
+                for(int i = 0; i < list_size(cola_exec); i++){
+                    t_query* act = list_get(cola_exec,i);
+                    if(act->qid == id_query){
+                        query_finalizada = act;
+                        list_remove(cola_exec,i);
+                        break;
                     }
-                    pthread_mutex_unlock(&mutex_cola_exec);
-                } else {
-                    for(int i = 0; i < list_size(cola_exec); i++){
-                        t_query* act = list_get(cola_exec,i);
-                        if(act->qid == id_query){
-                            query_finalizada = act;
-                            list_remove(cola_exec,i);
-                            break;
-                        }
-                    }
-                    pthread_mutex_unlock(&mutex_cola_exec);
                 }
+                pthread_mutex_unlock(&mutex_cola_exec);
+                
 
                 query_finalizada->estado = EXIT;
                 enviar_finalizacion_query(query_finalizada->socket, 1);
