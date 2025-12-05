@@ -122,13 +122,7 @@ void ejecutar_query(t_worker* worker, t_query* query){
     query->estado = EXEC;
     query->cant_ejecuciones_actual += 1;
 
-    log_info(LOGGER_MASTER, CYAN "PREVIO A LOCK COLA EXEC");
-    pthread_mutex_lock(&mutex_cola_exec);
-    log_info(LOGGER_MASTER, CYAN "POSTERIOR A LOCK COLA EXEC");
     list_add(cola_exec, query);
-    log_info(LOGGER_MASTER, CYAN "PREVIO A UNLOCK COLA EXEC");
-    pthread_mutex_unlock(&mutex_cola_exec);
-    log_info(LOGGER_MASTER, CYAN "POSTERIOR A UNLOCK COLA EXEC");
 
     worker->qid_ejecutando = query->qid;
     worker->libre = false;
@@ -177,9 +171,9 @@ void intentar_mover_a_execute(){
 
         pthread_mutex_lock(&mutex_cola_exec);
         t_query* query_exec_menor_prioridad = query_menor_prioridad_exec(); //esta es la query de menor prioridad ejecutando
-        
-        t_query* query_ready_mayor_prioridad = query_menor_prioridad_ready(); // esta es la query esperando a ejecutar de mayor prioridad
         pthread_mutex_unlock(&mutex_cola_exec);
+
+        t_query* query_ready_mayor_prioridad = query_menor_prioridad_ready(); // esta es la query esperando a ejecutar de mayor prioridad
 
         if(query_ready_mayor_prioridad->prioridad < query_exec_menor_prioridad->prioridad){ // entra aca si hay que desalojar
             // hay que encontrar el worker que esta ejecutando la query de menor prioridad

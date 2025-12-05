@@ -360,7 +360,6 @@ void* procesar_conexion_worker(void* void_args) {
 
                 t_query* query_finalizada;
 
-                pthread_mutex_lock(&mutex_cola_exec);
                 for(int i = 0; i < list_size(cola_exec); i++){
                     t_query* act = list_get(cola_exec,i);
                     if(act->qid == id_query){
@@ -369,7 +368,6 @@ void* procesar_conexion_worker(void* void_args) {
                         break;
                     }
                 }
-                pthread_mutex_unlock(&mutex_cola_exec);
                 
 
                 query_finalizada->estado = EXIT;

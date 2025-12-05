@@ -45,6 +45,7 @@ t_instruccion* query_interpreter(t_query* query) {
     }
 
     log_info(LOGGER_WORKER, GREEN "## Query <%d>: FETCH - Program Counter: <%d> - <%s>", query->id, query->pc, inst->nombre);
+    fclose(file);
 
     return inst;
 }
