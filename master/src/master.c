@@ -360,16 +360,26 @@ void* procesar_conexion_worker(void* void_args) {
                 int resultado = pthread_mutex_trylock(&mutex_cola_exec);
                 if(resultado == EBUSY) {
                     usleep(2000); // Esperar 2 ms antes de reintentar
-                }
-                for(int i = 0; i < list_size(cola_exec); i++){
-                    t_query* act = list_get(cola_exec,i);
-                    if(act->qid == id_query){
-                        query_finalizada = act;
-                        list_remove(cola_exec,i);
-                        break;
+                    for(int i = 0; i < list_size(cola_exec); i++){
+                        t_query* act = list_get(cola_exec,i);
+                        if(act->qid == id_query){
+                            query_finalizada = act;
+                            list_remove(cola_exec,i);
+                            break;
+                        }
                     }
+                    pthread_mutex_unlock(&mutex_cola_exec);
+                } else {
+                    for(int i = 0; i < list_size(cola_exec); i++){
+                        t_query* act = list_get(cola_exec,i);
+                        if(act->qid == id_query){
+                            query_finalizada = act;
+                            list_remove(cola_exec,i);
+                            break;
+                        }
+                    }
+                    pthread_mutex_unlock(&mutex_cola_exec);
                 }
-                pthread_mutex_unlock(&mutex_cola_exec);
 
                 query_finalizada->estado = EXIT;
                 enviar_finalizacion_query(query_finalizada->socket, 1);
