@@ -281,7 +281,7 @@ void* procesar_conexion_worker(void* void_args) {
 
             t_worker* worker_desconectado = NULL;
             pthread_mutex_lock(&mutex_lista_workers);
-            for(int i = 0; i<list_size(lista_workers); i++){
+            for(int i = 0; i < list_size(lista_workers); i++){
                 t_worker* w = list_get(lista_workers, i);
                 if (w->socket == socket_cliente){
                     worker_desconectado = w; //identifico el worker desconectado

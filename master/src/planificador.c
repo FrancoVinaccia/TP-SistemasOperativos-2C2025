@@ -122,14 +122,19 @@ void ejecutar_query(t_worker* worker, t_query* query){
     query->estado = EXEC;
     query->cant_ejecuciones_actual += 1;
 
+    log_info(LOGGER_MASTER, CYAN "PREVIO A LOCK COLA EXEC");
     pthread_mutex_lock(&mutex_cola_exec);
+    log_info(LOGGER_MASTER, CYAN "POSTERIOR A LOCK COLA EXEC");
     list_add(cola_exec, query);
+    log_info(LOGGER_MASTER, CYAN "PREVIO A UNLOCK COLA EXEC");
     pthread_mutex_unlock(&mutex_cola_exec);
+    log_info(LOGGER_MASTER, CYAN "POSTERIOR A UNLOCK COLA EXEC");
 
     worker->qid_ejecutando = query->qid;
     worker->libre = false;
 
     enviar_query_worker(worker->socket, query);
+
     log_info(LOGGER_MASTER, GREEN "## Se envía la Query <%d> (<%d>) al Worker <%d>", query->qid, query->prioridad, worker->id);
 }
 
@@ -153,11 +158,13 @@ void intentar_mover_a_execute(){
             }
 
             t_query* query = obtener_query_por_algoritmo();
+            log_info(LOGGER_MASTER, CYAN "EJECUTAR QUERY - MOVER A EXEC");
             ejecutar_query(worker, query);
-
+            log_info(LOGGER_MASTER, CYAN "EJECUTAR QUERY BIEN - MOVER A EXEC");
 
             encontro_worker_libre = true;
         }
+        
         pthread_mutex_unlock(&worker->mutex_worker);
     }
     pthread_mutex_unlock(&mutex_lista_workers);
