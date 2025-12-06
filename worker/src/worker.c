@@ -31,7 +31,6 @@ bool inicio_worker = false;
 int respuesta_memoria;
 int paginas_a_persistir;
 char* respuesta_contenido;
-
 int id;
 bool hay_interrupcion;
 

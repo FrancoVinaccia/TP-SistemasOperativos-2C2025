@@ -17,7 +17,6 @@ int socket_server_worker;
 
 pthread_t hilo_server_query;
 pthread_t hilo_server_worker;
-
 pthread_mutex_t mutex_qid;
 
 pthread_mutex_t mutex_cola_ready;

@@ -13,7 +13,6 @@ char* IP_STORAGE;
 
 int TAM_FS;
 int TAM_BLOQUES;
-
 int socket_server_worker;
 int socket_worker;
 

@@ -6,10 +6,9 @@ t_config* CONFIG_QUERY;
 char* IP_MASTER;
 char* PUERTO_MASTER;
 char* LOG_LEVEL;
+pthread_t hilo_com_master;
 
 int socket_master;
-
-pthread_t hilo_com_master;
 
 char* query;
 int prioridad;

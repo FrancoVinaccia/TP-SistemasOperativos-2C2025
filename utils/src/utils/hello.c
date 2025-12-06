@@ -32,8 +32,7 @@ int iniciar_servidor(char* puerto, t_log* logger, char* ip, char* name) {
 
 	bool conecto = false;
 
-	for (struct addrinfo *p = servinfo; p != NULL; p = p->ai_next)
-	{
+	for (struct addrinfo *p = servinfo; p != NULL; p = p->ai_next) {
 		socket_servidor = socket(p->ai_family, p->ai_socktype, p->ai_protocol);
 		if (socket_servidor == -1)
 			continue;
